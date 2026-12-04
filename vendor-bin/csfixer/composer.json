@@ -1,12 +1,12 @@
 {
 	"config": {
 		"platform": {
-			"php": "8.1"
+			"php": "8.3"
 		},
 		"sort-packages": true
 	},
 	"require-dev": {
-		"friendsofphp/php-cs-fixer": "^3.92.5",
+		"friendsofphp/php-cs-fixer": "^3.95.33",
 		"nextcloud/coding-standard": "^1.5.0"
 	}
 }

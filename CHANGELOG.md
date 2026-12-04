@@ -5,6 +5,13 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 8.0.0-dev.1 – TBD
+### Changed
+- Updated translations
+- Updated dependencies
+- Require Nextcloud 35+
+- Require PHP 8.3+
+
 ## 7.5.2 – 2026-12-04
 ### Changed
 - Updated translations
