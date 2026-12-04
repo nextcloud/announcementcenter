@@ -5,6 +5,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 7.5.2 – 2026-12-04
+### Changed
+- Updated translations
+- Updated dependencies
+- Renewed app certificate as it expired
+
 ## 7.5.1 – 2026-09-24
 ### Added
 - Dispatch `AnnouncementPublished` event when an announcement is published
