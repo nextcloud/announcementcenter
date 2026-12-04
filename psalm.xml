@@ -6,7 +6,6 @@
 <psalm
 	errorBaseline="tests/psalm-baseline.xml"
 	errorLevel="4"
-	findUnusedBaselineEntry="false"
 	findUnusedCode="false"
 	resolveFromConfigFile="true"
 	phpVersion="8.3"
