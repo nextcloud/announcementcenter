@@ -55,16 +55,13 @@ class Notifier implements INotifier {
 	 * @param INotification $notification
 	 * @param string $languageCode The code of the language that should be used to prepare the notification
 	 * @return INotification
-	 * @throws \InvalidArgumentException When the notification was not prepared by a notifier
+	 * @throws UnknownNotificationException When the notification was not prepared by a notifier
 	 */
 	#[\Override]
 	public function prepare(INotification $notification, string $languageCode): INotification {
 		if ($notification->getApp() !== 'announcementcenter') {
 			// Not my app => throw
-			if (class_exists(UnknownNotificationException::class)) {
-				throw new UnknownNotificationException('Unknown app');
-			}
-			throw new \InvalidArgumentException('Unknown app');
+			throw new UnknownNotificationException('Unknown app');
 		}
 
 		// Read the language from the notification
@@ -73,10 +70,7 @@ class Notifier implements INotifier {
 		$i = $notification->getSubject();
 		if ($i !== 'announced') {
 			// Unknown subject => Unknown notification => throw
-			if (class_exists(UnknownNotificationException::class)) {
-				throw new UnknownNotificationException('Unknown subject');
-			}
-			throw new \InvalidArgumentException('Unknown subject');
+			throw new UnknownNotificationException('Unknown subject');
 		}
 
 		try {
