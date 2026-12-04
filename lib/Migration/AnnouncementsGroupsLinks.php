@@ -56,7 +56,7 @@ class AnnouncementsGroupsLinks implements IRepairStep {
 		$result = $query->executeQuery();
 
 		$output->startProgress();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$output->advance(1, $row['announcement_subject']);
 			$queryInsert->setParameter('aid', (int)$row['announcement_id'])
 				->executeStatement();

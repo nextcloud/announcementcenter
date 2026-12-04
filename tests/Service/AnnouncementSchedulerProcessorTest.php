@@ -95,10 +95,10 @@ class AnnouncementSchedulerProcessorTest extends TestCase {
 		// setup an announcement
 		$this->mapper->expects($this->once())
 			->method('getAnnouncementsScheduled')
-			->willReturn($publishTime != 0 ? [$this->announcement] : []);
+			->willReturn($publishTime !== 0 ? [$this->announcement] : []);
 		$this->mapper->expects($this->once())
 			->method('getAnnouncementsScheduledDelete')
-			->willReturn($deleteTime != 0 ? [$this->announcement] : []);
+			->willReturn($deleteTime !== 0 ? [$this->announcement] : []);
 
 		$this->announcement->expects($this->any())
 			->method('getId')

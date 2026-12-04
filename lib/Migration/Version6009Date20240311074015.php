@@ -11,7 +11,7 @@ namespace OCA\AnnouncementCenter\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -33,7 +33,7 @@ class Version6009Date20240311074015 extends SimpleMigrationStep {
 		$table = $schema->getTable('announcements');
 
 		if (!$table->hasColumn('announcement_schedule_time')) {
-			$table->addColumn('announcement_schedule_time', Types::INTEGER, [
+			$table->addColumn('announcement_schedule_time', ColumnType::Integer, [
 				'notnull' => false,
 				'default' => null,
 				'length' => 4,
@@ -41,7 +41,7 @@ class Version6009Date20240311074015 extends SimpleMigrationStep {
 		}
 
 		if (!$table->hasColumn('announcement_delete_time')) {
-			$table->addColumn('announcement_delete_time', Types::INTEGER, [
+			$table->addColumn('announcement_delete_time', ColumnType::Integer, [
 				'notnull' => false,
 				'default' => null,
 				'length' => 4,
@@ -49,14 +49,14 @@ class Version6009Date20240311074015 extends SimpleMigrationStep {
 		}
 
 		if (!$table->hasColumn('announcement_groups')) {
-			$table->addColumn('announcement_groups', Types::STRING, [
+			$table->addColumn('announcement_groups', ColumnType::String, [
 				'notnull' => true,
 				'default' => 'everyone',
 			]);
 		}
 
 		if (!$table->hasColumn('announcement_not_types')) {
-			$table->addColumn('announcement_not_types', Types::INTEGER, [
+			$table->addColumn('announcement_not_types', ColumnType::Integer, [
 				'notnull' => true,
 				'default' => 7, //all
 				'length' => 4,

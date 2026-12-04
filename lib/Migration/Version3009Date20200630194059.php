@@ -10,7 +10,7 @@ namespace OCA\AnnouncementCenter\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -28,28 +28,28 @@ class Version3009Date20200630194059 extends SimpleMigrationStep {
 
 		if (!$schema->hasTable('announcements')) {
 			$table = $schema->createTable('announcements');
-			$table->addColumn('announcement_id', Types::INTEGER, [
+			$table->addColumn('announcement_id', ColumnType::Integer, [
 				'autoincrement' => true,
 				'notnull' => true,
 				'length' => 4,
 			]);
-			$table->addColumn('announcement_time', Types::INTEGER, [
+			$table->addColumn('announcement_time', ColumnType::Integer, [
 				'notnull' => true,
 				'length' => 4,
 				'default' => 0,
 			]);
-			$table->addColumn('announcement_user', Types::STRING, [
+			$table->addColumn('announcement_user', ColumnType::String, [
 				'notnull' => true,
 				'length' => 64,
 			]);
-			$table->addColumn('announcement_subject', Types::STRING, [
+			$table->addColumn('announcement_subject', ColumnType::String, [
 				'notnull' => true,
 				'length' => 512,
 			]);
-			$table->addColumn('announcement_message', Types::TEXT, [
+			$table->addColumn('announcement_message', ColumnType::Text, [
 				'notnull' => false,
 			]);
-			$table->addColumn('allow_comments', Types::SMALLINT, [
+			$table->addColumn('allow_comments', ColumnType::Smallint, [
 				'notnull' => false,
 				'length' => 1,
 				'default' => 1,
@@ -59,11 +59,11 @@ class Version3009Date20200630194059 extends SimpleMigrationStep {
 
 		if (!$schema->hasTable('announcements_groups')) {
 			$table = $schema->createTable('announcements_groups');
-			$table->addColumn('announcement_id', Types::INTEGER, [
+			$table->addColumn('announcement_id', ColumnType::Integer, [
 				'notnull' => true,
 				'length' => 4,
 			]);
-			$table->addColumn('gid', Types::STRING, [
+			$table->addColumn('gid', ColumnType::String, [
 				'notnull' => true,
 				'length' => 64,
 			]);

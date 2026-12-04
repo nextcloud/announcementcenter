@@ -139,9 +139,7 @@ class Provider implements IProvider {
 	}
 
 	protected function generateUserParameter(string $uid): array {
-		if (!isset($this->displayNames[$uid])) {
-			$this->displayNames[$uid] = $this->userManager->getDisplayName($uid) ?? $uid;
-		}
+		$this->displayNames[$uid] ??= $this->userManager->getDisplayName($uid) ?? $uid;
 
 		return [
 			'type' => 'user',

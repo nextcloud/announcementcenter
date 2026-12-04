@@ -10,7 +10,7 @@ namespace OCA\AnnouncementCenter\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -32,7 +32,7 @@ class Version6003Date20220505000000 extends SimpleMigrationStep {
 
 		$table = $schema->getTable('announcements');
 		if (!$table->hasColumn('announcement_plain_message')) {
-			$table->addColumn('announcement_plain_message', Types::TEXT, [
+			$table->addColumn('announcement_plain_message', ColumnType::Text, [
 				'notnull' => false,
 			]);
 		}

@@ -88,7 +88,7 @@ class AnnouncementMapper extends QBMapper {
 
 		$query->select('a.announcement_id')
 			->from($this->getTableName(), 'a')
-			->orderBy('a.announcement_time', 'DESC')
+			->orderBy('a.announcement_time', \SortDirection::Descending)
 			->groupBy('a.announcement_id')
 			->setMaxResults($limit);
 
@@ -105,7 +105,7 @@ class AnnouncementMapper extends QBMapper {
 
 		$ids = [];
 		$result = $query->executeQuery();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$ids[] = (int)$row['announcement_id'];
 		}
 		$result->closeCursor();
@@ -117,7 +117,7 @@ class AnnouncementMapper extends QBMapper {
 		$query = $this->db->getQueryBuilder();
 		$query->select('*')
 			->from($this->getTableName())
-			->orderBy('announcement_time', 'DESC')
+			->orderBy('announcement_time', \SortDirection::Descending)
 			->where($query->expr()->in('announcement_id', $query->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
 
 		return $this->findEntities($query);
@@ -131,7 +131,7 @@ class AnnouncementMapper extends QBMapper {
 		$query = $this->db->getQueryBuilder();
 		$query->select('*')
 			->from($this->getTableName())
-			->orderBy('announcement_schedule_time', 'ASC')  // respect order
+			->orderBy('announcement_schedule_time', \SortDirection::Ascending)  // respect order
 			->where($query->expr()->isNotNull('announcement_schedule_time'))
 			->andWhere($query->expr()->gt(
 				'announcement_schedule_time',
@@ -148,7 +148,7 @@ class AnnouncementMapper extends QBMapper {
 		$query = $this->db->getQueryBuilder();
 		$query->select('*')
 			->from($this->getTableName())
-			->orderBy('announcement_delete_time', 'ASC')  // highest chance to be deleted
+			->orderBy('announcement_delete_time', \SortDirection::Ascending)  // highest chance to be deleted
 			->where($query->expr()->isNotNull('announcement_delete_time'))
 			->andWhere($query->expr()->gt(
 				'announcement_delete_time',
