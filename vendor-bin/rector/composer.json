@@ -1,13 +1,13 @@
 {
 	"config": {
 		"platform": {
-			"php": "8.1"
+			"php": "8.3"
 		},
 		"sort-packages": true
 	},
 	"require-dev": {
-		"rector/rector": "^2.8.5",
-		"nextcloud/rector": "^0.5.2"
+		"nextcloud/rector": "^0.6.0",
+		"rector/rector": "^2.9.2"
 	},
 	"autoload": {
 		"psr-4": {

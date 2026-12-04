@@ -37,7 +37,7 @@ class Provider implements IProvider {
 	 * @param IEvent $event
 	 * @param IEvent|null $previousEvent
 	 * @return IEvent
-	 * @throws \InvalidArgumentException
+	 * @throws UnknownActivityException
 	 * @since 11.0.0
 	 */
 	#[\Override]
@@ -46,15 +46,12 @@ class Provider implements IProvider {
 			$event->getSubject() !== 'announcementsubject' // 3.1 and later
 			&& !str_starts_with($event->getSubject(), 'announcementsubject#')) // 3.0 and before
 		) {
-			if (class_exists(UnknownActivityException::class)) {
-				throw new UnknownActivityException('Unknown app');
-			}
-			throw new \InvalidArgumentException('Unknown subject');
+			throw new UnknownActivityException('Unknown app');
 		}
 
 		$l = $this->languageFactory->get('announcementcenter', $language);
 
-		if (method_exists($this->activityManager, 'getRequirePNG') && $this->activityManager->getRequirePNG()) {
+		if ($this->activityManager->getRequirePNG()) {
 			$event->setIcon($this->url->getAbsoluteURL($this->url->imagePath('announcementcenter', 'announcementcenter-dark.png')));
 		} else {
 			$event->setIcon($this->url->getAbsoluteURL($this->url->imagePath('announcementcenter', 'announcementcenter-dark.svg')));
@@ -139,9 +136,7 @@ class Provider implements IProvider {
 	}
 
 	protected function generateUserParameter(string $uid): array {
-		if (!isset($this->displayNames[$uid])) {
-			$this->displayNames[$uid] = $this->userManager->getDisplayName($uid) ?? $uid;
-		}
+		$this->displayNames[$uid] ??= $this->userManager->getDisplayName($uid) ?? $uid;
 
 		return [
 			'type' => 'user',

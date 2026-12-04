@@ -56,9 +56,7 @@ class GroupMapper extends QBMapper {
 
 		$groups = [];
 		foreach ($results as $result) {
-			if (!isset($groups[$result->getId()])) {
-				$groups[$result->getId()] = [];
-			}
+			$groups[$result->getId()] ??= [];
 			$groups[$result->getId()][] = $result->getGroup();
 		}
 

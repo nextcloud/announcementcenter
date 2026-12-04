@@ -11,7 +11,7 @@ namespace OCA\AnnouncementCenter\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -38,16 +38,16 @@ class Version5000Date20210223091022 extends SimpleMigrationStep {
 
 		if (!$schema->hasTable('announcements_map')) {
 			$table = $schema->createTable('announcements_map');
-			$table->addColumn('id', Types::INTEGER, [
+			$table->addColumn('id', ColumnType::Integer, [
 				'autoincrement' => true,
 				'notnull' => true,
 				'length' => 4,
 			]);
-			$table->addColumn('announcement_id', Types::INTEGER, [
+			$table->addColumn('announcement_id', ColumnType::Integer, [
 				'notnull' => true,
 				'length' => 4,
 			]);
-			$table->addColumn('gid', Types::STRING, [
+			$table->addColumn('gid', ColumnType::String, [
 				'notnull' => true,
 				'length' => 64,
 			]);
@@ -77,7 +77,7 @@ class Version5000Date20210223091022 extends SimpleMigrationStep {
 			->from('announcements_groups');
 
 		$result = $query->executeQuery();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$insert
 				->setParameter('announcement_id', (int)$row['announcement_id'], IQueryBuilder::PARAM_INT)
 				->setParameter('gid', $row['gid'])

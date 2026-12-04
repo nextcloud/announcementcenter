@@ -15,7 +15,7 @@ use OCP\EventDispatcher\IWebhookCompatibleEvent;
 
 class AnnouncementPublished extends Event implements IWebhookCompatibleEvent {
 	public function __construct(
-		private Announcement $announcement,
+		private readonly Announcement $announcement,
 	) {
 		parent::__construct();
 	}

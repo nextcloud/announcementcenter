@@ -5,11 +5,10 @@
 -->
 <psalm
 	errorBaseline="tests/psalm-baseline.xml"
-	errorLevel="4"
-	findUnusedBaselineEntry="false"
+	errorLevel="3"
 	findUnusedCode="false"
 	resolveFromConfigFile="true"
-	phpVersion="8.1"
+	phpVersion="8.3"
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xmlns="https://getpsalm.org/schema/config"
 	xsi:schemaLocation="https://getpsalm.org/schema/config vendor-bin/psalm/vendor/vimeo/psalm/config.xsd"
@@ -28,14 +27,12 @@
 	<issueHandlers>
 		<UndefinedClass>
 			<errorLevel type="suppress">
-				<referencedClass name="OC" />
 				<referencedClass name="OCA\Guests\UserBackend" />
 				<referencedClass name="Symfony\Component\Console\Command\Command" />
 				<referencedClass name="Symfony\Component\Console\Input\InputArgument" />
 				<referencedClass name="Symfony\Component\Console\Input\InputInterface" />
 				<referencedClass name="Symfony\Component\Console\Input\InputOption" />
 				<referencedClass name="Symfony\Component\Console\Output\OutputInterface" />
-				<referencedClass name="Symfony\Component\EventDispatcher\EventDispatcherInterface" />
 			</errorLevel>
 		</UndefinedClass>
 	</issueHandlers>

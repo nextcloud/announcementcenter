@@ -17,9 +17,9 @@ return RectorConfig::configure()
 		__DIR__ . '/templates',
 		__DIR__ . '/tests',
 	])
-	->withPhpSets(php81: true)
+	->withPhpSets(php83: true)
 	->withSets([
-		NextcloudSets::NEXTCLOUD_32,
+		NextcloudSets::NEXTCLOUD_35,
 		PHPUnitSetList::COMPOSER_BASED,
 	])
 	->withTypeCoverageLevel(0);

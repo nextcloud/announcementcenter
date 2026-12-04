@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Command;
 
-use InvalidArgumentException;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
 use Psr\Log\LoggerInterface;
@@ -40,26 +39,22 @@ class RemoveNotifications extends Command {
 
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
+		$id = $input->getArgument('id');
+		if (!is_numeric($id)) {
+			$output->writeln('Id "' . $id . '" is not an integer');
+			return 1;
+		}
+		$removeNotId = (int)$id;
+
 		try {
-			$removeNotId = $this->parseId($input->getArgument('id'));
 			$this->manager->getAnnouncement($removeNotId, true);
 			$this->manager->removeNotifications($removeNotId);
 		} catch (AnnouncementDoesNotExistException) {
 			$output->writeln('Announcement with #' . $removeNotId . ' does not exist!');
 			return 1;
-		} catch (InvalidArgumentException $e) {
-			$output->writeln($e->getMessage());
-			return 1;
 		}
 		$output->writeln('Successfully removed notifications from accouncement #' . $removeNotId);
 		$this->logger->info('Admin removed notifications from announcement #' . $removeNotId . ' over CLI');
 		return 0;
-	}
-
-	private function parseId(mixed $value) {
-		if (is_numeric($value)) {
-			return (int)$value;
-		}
-		throw new InvalidArgumentException('Id "' . $value . '" is not an integer');
 	}
 }

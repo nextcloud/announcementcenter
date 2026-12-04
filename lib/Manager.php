@@ -197,7 +197,7 @@ class Manager {
 	/**
 	 * @param int $offsetId
 	 * @param int $limit
-	 * @return Announcement[]
+	 * @return list<Announcement>
 	 */
 	public function getAnnouncements(int $offsetId = 0, int $limit = 7): array {
 		$userGroups = $this->getUserGroups();
