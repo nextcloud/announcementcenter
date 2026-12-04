@@ -205,12 +205,17 @@ class NotificationQueueJob extends QueuedJob {
 					$this->notificationManager->notify($notification);
 				}
 
-				if (!empty($publicity['emails']) && $authorId !== $user->getUID() && $user->getEMailAddress() && $user->isEnabled()) {
-					$email->setTo([$user->getEMailAddress()]);
-					try {
-						$this->mailer->send($email);
-					} catch (\Exception $e) {
-						$this->logger->error($e->getMessage(), ['exception' => $e]);
+				$emailAddress = $user->getEMailAddress();
+				if (!empty($publicity['emails']) && $authorId !== $uid && $emailAddress && $user->isEnabled()) {
+					if (!$this->emailValidator->isValid($emailAddress)) {
+						$this->logger->warning('User has no valid email address: ' . $uid);
+					} else {
+						$email->setTo([$emailAddress]);
+						try {
+							$this->mailer->send($email);
+						} catch (\Exception $e) {
+							$this->logger->error($e->getMessage(), ['exception' => $e]);
+						}
 					}
 				}
 

@@ -402,6 +402,9 @@ class NotificationQueueJobTest extends TestCase {
 			->method('setTo')
 			->willReturnSelf();
 
+		$this->emailValidator->method('isValid')
+			->willReturn(true);
+
 		$job = $this->getJob();
 		$this->groupManager->expects(self::exactly(4))
 			->method('get')
@@ -426,5 +429,39 @@ class NotificationQueueJobTest extends TestCase {
 			->method('notify');
 
 		self::invokePrivate($job, 'createPublicityGroups', ['author', $event, $notification, $email, ['gid0', 'gid1', 'gid2', 'gid3'], $publicity]);
+	}
+
+	public function testCreatePublicityGroupsSkipsInvalidEmail(): void {
+		$event = $this->createMock(IEvent::class);
+		$notification = $this->createMock(INotification::class);
+
+		$this->emailValidator->method('isValid')
+			->willReturnCallback(static fn (string $address): bool => $address !== 'u2@example.org');
+
+		$email = $this->createMock(IMessage::class);
+		$email->expects(self::once())
+			->method('setTo')
+			->with(['u3@example.org'])
+			->willReturnSelf();
+		$this->mailer->expects(self::once())
+			->method('send');
+		$this->logger->expects(self::once())
+			->method('warning')
+			->with('User has no valid email address: u2');
+
+		$this->groupManager->method('get')
+			->with('gid1')
+			->willReturn($this->getGroupMock([
+				$this->getUserMock('author', 'User One'),
+				$this->getUserMock('u2', 'User Two'),
+				$this->getUserMock('u3', 'User Three'),
+			]));
+
+		$job = $this->getJob();
+		self::invokePrivate($job, 'createPublicityGroups', ['author', $event, $notification, $email, ['gid1'], [
+			'activities' => false,
+			'notifications' => false,
+			'emails' => true,
+		]]);
 	}
 }
