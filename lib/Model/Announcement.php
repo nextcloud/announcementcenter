@@ -113,11 +113,10 @@ class Announcement extends Entity {
 	}
 
 	/**
-	 * @param array $groups a list of groups
+	 * @param string[] $groups
 	 */
-	public function setGroupsEncode($groups) {
-		// encode groups as a single string for the database
-		$this->setGroups(json_encode($groups));
+	public function setGroupsEncode(array $groups): void {
+		$this->setGroups(json_encode($groups, JSON_THROW_ON_ERROR));
 	}
 
 	/**

@@ -60,9 +60,8 @@ class AnnouncementMapper extends QBMapper {
 
 	/**
 	 * Deletes an entity from the table
-	 * @param Entity $entity the entity that should be deleted
-	 * @return Entity the deleted entity
-	 * @psalm-return Announcement the deleted entity
+	 * @param Announcement $entity the entity that should be deleted
+	 * @return Announcement the deleted entity
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -81,7 +80,7 @@ class AnnouncementMapper extends QBMapper {
 	 * @param array $userGroups
 	 * @param int $offsetId
 	 * @param int $limit
-	 * @return Announcement[]
+	 * @return list<Announcement>
 	 */
 	public function getAnnouncements(array $userGroups, int $offsetId = 0, int $limit = 7): array {
 		$query = $this->db->getQueryBuilder();
@@ -125,7 +124,7 @@ class AnnouncementMapper extends QBMapper {
 
 	/**
 	 * Get all announcements, that have a schedule time
-	 * @return Announcement[]
+	 * @return list<Announcement>
 	 */
 	public function getAnnouncementsScheduled() : array {
 		$query = $this->db->getQueryBuilder();
@@ -142,7 +141,7 @@ class AnnouncementMapper extends QBMapper {
 
 	/**
 	 * Get all announcements, that have a deletion time
-	 * @return Announcement[]
+	 * @return list<Announcement>
 	 */
 	public function getAnnouncementsScheduledDelete() : array {
 		$query = $this->db->getQueryBuilder();

@@ -7,7 +7,6 @@
 
 namespace OCA\AnnouncementCenter\Command;
 
-use InvalidArgumentException;
 use OCA\AnnouncementCenter\Manager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use Psr\Log\LoggerInterface;
@@ -38,25 +37,21 @@ class AnnouncementDelete extends Command {
 
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
+		$id = $input->getArgument('id');
+		if (!is_numeric($id)) {
+			$output->writeln('Id "' . $id . '" is not an integer');
+			return 1;
+		}
+		$deleteId = (int)$id;
+
 		try {
-			$deleteId = $this->parseId($input->getArgument('id'));
 			$this->manager->delete($deleteId);
 		} catch (DoesNotExistException) {
 			$output->writeln('Announcement with #' . $deleteId . ' does not exist!');
-			return 1;
-		} catch (InvalidArgumentException $e) {
-			$output->writeln($e->getMessage());
 			return 1;
 		}
 		$output->writeln('Successfully deleted #' . $deleteId);
 		$this->logger->info('Admin deleted announcement #' . $deleteId . ' over CLI');
 		return 0;
-	}
-
-	private function parseId(mixed $value) {
-		if (is_numeric($value)) {
-			return intval($value);
-		}
-		throw new InvalidArgumentException('Id "' . $value . '" is not an integer');
 	}
 }

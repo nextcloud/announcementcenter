@@ -119,12 +119,13 @@ class NotificationQueueJob extends QueuedJob {
 		$lines = explode("\n", $message);
 
 		foreach ($lines as $line) {
-			if (trim($line) === '') {
+			$trimmed = trim($line);
+			if ($trimmed === '') {
 				continue;
 			}
 
-			if (str_starts_with(trim($line), '* ')) {
-				$template->addBodyListItem(trim(substr($line, strpos($line, '*') + 1)), '', '', '', false);
+			if (str_starts_with($trimmed, '* ')) {
+				$template->addBodyListItem(trim(substr($trimmed, 1)), '', '', '', false);
 			} else {
 				$template->addBodyText($line);
 			}
@@ -153,12 +154,13 @@ class NotificationQueueJob extends QueuedJob {
 				$this->notificationManager->notify($notification);
 			}
 
-			if (!empty($publicity['emails']) && $authorId !== $user->getUID() && $user->getEMailAddress() && $user->isEnabled()) {
-				if (!$this->emailValidator->isValid($user->getEMailAddress())) {
+			$emailAddress = $user->getEMailAddress();
+			if (!empty($publicity['emails']) && $authorId !== $user->getUID() && $emailAddress && $user->isEnabled()) {
+				if (!$this->emailValidator->isValid($emailAddress)) {
 					$this->logger->warning('User has no valid email address: ' . $user->getUID());
 					return;
 				}
-				$email->setTo([$user->getEMailAddress()]);
+				$email->setTo([$emailAddress]);
 				try {
 					$this->mailer->send($email);
 				} catch (\Exception $e) {

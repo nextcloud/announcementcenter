@@ -55,7 +55,7 @@ class Widget implements IAPIWidget, IButtonWidget, IIconWidget {
 	}
 
 	#[\Override]
-	public function getUrl(): ?string {
+	public function getUrl(): string {
 		return $this->url->linkToRouteAbsolute('announcementcenter.page.index');
 	}
 
