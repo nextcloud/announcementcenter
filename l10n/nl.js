@@ -13,7 +13,7 @@ OC.L10N.register(
     "{author}, {time}" : "{author}, {time}",
     "{user} announced {announcement}" : "{user} kondigde {announcement} aan",
     "{user} announced “{announcement}”" : "{user} kondigde “{announcement}” aan",
-    "Announcement center" : "Meldingencentrum",
+    "Announcement center" : "Aankondigingscentrum",
     "This app allows admins to post announcements." : "Deze app laat beheerders meldingen plaatsen.",
     "Announce your maintenance window 🎛️, introduce a new colleague 👤 or make sure everyone knows about the big event next month 📅\n\n🖌️ Markdown support\n\n📑 Comments including @-mentions\n\n👪 Group permissions\n\n⭕ Dashboard integration\n\n⚡ Activities integration\n\n🔔 Notifications integration" : "Kondig je onderhoudsvenster aan 🎛️, stel een nieuwe collega voor 👤 of zorg ervoor dat iedereen op de hoogte is van het grote evenement volgende maand 📅\n\n🖌️ Markdown-ondersteuning\n\n📑 Reacties inclusief @ -vermeldingen\n\n👪 Groepsmachtigingen\n\n⭕ Dashboard-integratie\n\n⚡ Integratie van activiteiten\n\n🔔 Integratie van meldingen",
     "Setting changed" : "Instelling gewijzigd",
