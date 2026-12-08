@@ -12,7 +12,7 @@ df75785affe8b307069ba65b610bbc9f lint-stylelint.yml
 94102ad2dde380534e763d6d84f083a5 phpunit-oci.yml
 2370309298e391d67233bcd5cff2fa0c phpunit-pgsql.yml
 8354963ed4fb8e953c7487887cf8b839 phpunit-sqlite.yml
-af5c2be42514e4f1fe82ea6f651ed0bb psalm-matrix.yml
+c4c305e03337fe5ca5788619d2194b96 psalm-matrix.yml
 221cebeb13a95c8091aa717a63990be8 reuse.yml
 b80caa55ba1b5c2e290781536246b098 sync-workflow-templates.yml
 abcb8206c3f6c5a9dc86cccf57846bfc update-nextcloud-ocp-approve-merge.yml
