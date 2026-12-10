@@ -1,6 +1,7 @@
 { "translations": {
     "Announcements" : "Kunngjeringar",
     "Comments" : "Kommentarar",
-    "Everyone" : "Alle"
+    "Everyone" : "Alle",
+    "Allow comments" : "Tillat kommentarar"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
