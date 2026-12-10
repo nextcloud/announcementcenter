@@ -19,6 +19,16 @@ Announce your maintenance window 🎛️, introduce a new colleague 👤 or make
 
 For further information see the [Changelog](https://github.com/nextcloud/announcementcenter/wiki/Changelog).
 
+## Audit log
+
+When the `admin_audit` app is enabled, these actions are written to the audit log. On Nextcloud 36 and later each entry carries the operation id.
+
+| Operation | Logged when |
+| --- | --- |
+| `announcementcenter.announcement.created` | An admin posts an announcement (id and target groups) |
+| `announcementcenter.announcement.deleted` | An admin deletes an announcement |
+| `announcementcenter.announcement_notifications.deleted` | An admin removes the notifications of an announcement |
+
 ---
 
 ### 🛠️ State of maintenance

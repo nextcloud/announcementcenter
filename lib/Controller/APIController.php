@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\AnnouncementCenter\Controller;
 
 use InvalidArgumentException;
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
@@ -18,6 +19,7 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -39,6 +41,7 @@ class APIController extends OCSController {
 		protected IUserSession $userSession,
 		protected NotificationType $notificationType,
 		protected LoggerInterface $logger,
+		protected IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -75,6 +78,10 @@ class APIController extends OCSController {
 		}
 
 		$this->logger->info('Admin ' . $userId . ' posted a new announcement: "' . $announcement->getSubject() . '"');
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementCreated->event('Announcement %s was created for groups %s', [
+			'announcementId' => $announcement->getId(),
+			'groups' => implode(', ', $groups),
+		]));
 
 		return new DataResponse($this->renderAnnouncement($announcement));
 	}
@@ -149,6 +156,9 @@ class APIController extends OCSController {
 			$userId = $user instanceof IUser ? $user->getUID() : '';
 
 			$this->logger->info('Admin ' . $userId . ' deleted announcement: "' . $announcement->getSubject() . '"');
+			$this->eventDispatcher->dispatchTyped(Operation::AnnouncementDeleted->event('Announcement %s was deleted', [
+				'announcementId' => $id,
+			]));
 		} catch (AnnouncementDoesNotExistException) {
 		}
 
@@ -165,6 +175,9 @@ class APIController extends OCSController {
 		}
 
 		$this->manager->removeNotifications($id);
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementNotificationsDeleted->event('Notifications of announcement %s were removed', [
+			'announcementId' => $id,
+		]));
 
 		return new DataResponse();
 	}
