@@ -8,13 +8,16 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Tests\Controller;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Controller\APIController;
 use OCA\AnnouncementCenter\Manager;
+use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -24,6 +27,7 @@ use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockBuilder;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -44,6 +48,9 @@ class APIControllerTest extends TestCase {
 	protected IInitialStateService&MockObject $initialStateService;
 	protected LoggerInterface&MockObject $logger;
 	protected NotificationType&MockObject $notificationType;
+	protected IEventDispatcher&MockObject $eventDispatcher;
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $auditEvents = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -57,6 +64,15 @@ class APIControllerTest extends TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->notificationType = $this->createMock(NotificationType::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->auditEvents = [];
+		$this->eventDispatcher
+			->method('dispatchTyped')
+			->willReturnCallback(function (object $event): void {
+				if ($event instanceof CriticalActionPerformedEvent) {
+					$this->auditEvents[] = $event;
+				}
+			});
 
 		$this->l
 			->method('t')
@@ -79,7 +95,8 @@ class APIControllerTest extends TestCase {
 				$this->timeFactory,
 				$this->userSession,
 				$this->notificationType,
-				$this->logger
+				$this->logger,
+				$this->eventDispatcher,
 			);
 		}
 
@@ -95,10 +112,17 @@ class APIControllerTest extends TestCase {
 			$this->timeFactory,
 			$this->userSession,
 			$this->notificationType,
-			$this->logger
+			$this->logger,
+			$this->eventDispatcher,
 		])
 			->onlyMethods($methods)
 			->getMock();
+	}
+
+	protected function assertOperation(Operation $operation, CriticalActionPerformedEvent $event): void {
+		if (method_exists($event, 'getOperation')) {
+			self::assertSame($operation->value, $event->getOperation());
+		}
 	}
 
 	protected function getUserMock(string $uid, string $displayName): IUser {
@@ -144,6 +168,68 @@ class APIControllerTest extends TestCase {
 		$response = $controller->delete($id);
 
 		self::assertEquals($statusCode, $response->getStatus());
+		if ($isAdmin) {
+			self::assertCount(1, $this->auditEvents);
+			self::assertSame('Announcement %s was deleted', $this->auditEvents[0]->getLogMessage());
+			self::assertSame(['announcementId' => $id], $this->auditEvents[0]->getParameters());
+			$this->assertOperation(Operation::AnnouncementDeleted, $this->auditEvents[0]);
+		} else {
+			self::assertSame([], $this->auditEvents);
+		}
+	}
+
+	public function testRemoveNotifications(): void {
+		$this->manager->expects(self::once())
+			->method('checkIsAdmin')
+			->willReturn(true);
+		$this->manager->expects(self::once())
+			->method('removeNotifications')
+			->with(42);
+
+		$response = $this->getController()->removeNotifications(42);
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertCount(1, $this->auditEvents);
+		self::assertSame('Notifications of announcement %s were removed', $this->auditEvents[0]->getLogMessage());
+		self::assertSame(['announcementId' => 42], $this->auditEvents[0]->getParameters());
+		$this->assertOperation(Operation::AnnouncementNotificationsDeleted, $this->auditEvents[0]);
+	}
+
+	public function testRemoveNotificationsNoAdmin(): void {
+		$this->manager->expects(self::once())
+			->method('checkIsAdmin')
+			->willReturn(false);
+		$this->manager->expects(self::never())
+			->method('removeNotifications');
+
+		$response = $this->getController()->removeNotifications(42);
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame([], $this->auditEvents);
+	}
+
+	public function testAddLogsAuditEvent(): void {
+		$this->manager
+			->method('checkIsAdmin')
+			->willReturn(true);
+		$this->userSession
+			->method('getUser')
+			->willReturn($this->getUserMock('author', 'author'));
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setSubject('subject');
+		$announcement->setMessage('message');
+		$this->manager->expects(self::once())
+			->method('announce')
+			->willReturn($announcement);
+
+		$this->getController()->add('subject', 'message', 'message', ['gid1', 'gid2'], true, true, true, false);
+
+		self::assertCount(1, $this->auditEvents);
+		self::assertSame('Announcement %s was created for groups %s', $this->auditEvents[0]->getLogMessage());
+		self::assertSame(['announcementId' => 7, 'groups' => 'gid1, gid2'], $this->auditEvents[0]->getParameters());
+		$this->assertOperation(Operation::AnnouncementCreated, $this->auditEvents[0]);
 	}
 
 	public static function dataAddThrows(): array {
@@ -173,6 +259,7 @@ class APIControllerTest extends TestCase {
 
 		self::assertInstanceOf(DataResponse::class, $response);
 		self::assertSame($expectedData, $response->getData());
+		self::assertSame([], $this->auditEvents);
 	}
 
 	public function testAddNoAdmin(): void {
