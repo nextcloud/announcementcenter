@@ -1,8 +1,8 @@
 OC.L10N.register(
     "announcementcenter",
     {
-    "You announced “{announcement}”" : "Je hebt “{announcement}” aangekondigd",
-    "{actor} announced “{announcement}”" : "{actor} heeft “{announcement}” aangekondigd",
+    "You announced “{announcement}”" : "Je kondigde “{announcement}” aan",
+    "{actor} announced “{announcement}”" : "{actor} kondigde “{announcement}” aan",
     "You posted an announcement" : "Je plaatste een aankondiging",
     "{actor} posted an announcement" : "{actor} plaatste een aankondiging",
     "The announcement does not exist anymore" : "De aankondiging bestaat niet meer",
