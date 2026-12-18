@@ -48,7 +48,7 @@ OC.L10N.register(
     "Announce" : "Aankondigen",
     "Create activities" : "Activiteiten maken",
     "Create notifications" : "Meldingen maken",
-    "Send emails" : "E-mails versturen",
+    "Send emails" : "E-mails verzenden",
     "Allow comments" : "Reageren toestaan",
     "Visibility" : "Zichtbaarheid",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Deze groepen zullen de aankondiging kunnen zien. Als er geen groep is geselecteerd, kunnen alle gebruikers het zien.",
