@@ -1,8 +1,8 @@
 OC.L10N.register(
     "announcementcenter",
     {
-    "You announced “{announcement}”" : "Du meddelade ”{announcement}”",
-    "{actor} announced “{announcement}”" : "{actor} meddelade ”{announcement}”",
+    "You announced “{announcement}”" : "Du tillkännagav ”{announcement}”",
+    "{actor} announced “{announcement}”" : "{actor} tillkännagav ”{announcement}”",
     "You posted an announcement" : "Du publicerade ett meddelande",
     "{actor} posted an announcement" : "{actor} publicerade ett meddelande",
     "The announcement does not exist anymore" : "Meddelandet finns inte längre",
@@ -45,15 +45,15 @@ OC.L10N.register(
     "An error occurred while posting the announcement" : "Det gick inte att publicera meddelandet",
     "New announcement subject" : "Ämne för nytt meddelande",
     "Write announcement text, Markdown can be used …" : "Skriv meddelandetext. Markdown kan användas …",
-    "Announce" : "Meddela",
+    "Announce" : "Publicera meddelande",
     "Create activities" : "Skapa aktiviteter",
     "Create notifications" : "Skapa aviseringar",
     "Send emails" : "Skicka e-post",
     "Allow comments" : "Tillåt kommentarer",
     "Visibility" : "Synlighet",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Dessa grupper kommer att kunna se meddelandet. Om ingen grupp väljs kan alla användare se det.",
-    "Schedule announcement time" : "Schemalägg publiceringstid",
-    "Schedule deletion time" : "Schemalägg borttagningstid",
+    "Schedule announcement time" : "Schemalägg publicering",
+    "Schedule deletion time" : "Schemalägg borttagning",
     "{author}, {timestamp}" : "{author}, {timestamp}"
 },
 "nplurals=2; plural=(n != 1);");
