@@ -17,6 +17,6 @@ c4c305e03337fe5ca5788619d2194b96 psalm-matrix.yml
 b80caa55ba1b5c2e290781536246b098 sync-workflow-templates.yml
 abcb8206c3f6c5a9dc86cccf57846bfc update-nextcloud-ocp-approve-merge.yml
 eebcecadc8d6576aa4f0927e85903254 update-nextcloud-ocp-matrix.yml
-0441cd166b1c20603bf5d305583d01fb npm-audit-fix.yml
-09afbe83ba75ae9929eccb6e3b45d1a8 npm-build.yml
+f94c5292616cf9a0ae7d8224f81cd8f0 npm-audit-fix.yml
+24eeefce30ee7ccc4c1b14c41b8adbeb npm-build.yml
 3e3f2e8c60b239e731d4ebe4508aca65 release-relay.yml
