@@ -2,6 +2,8 @@ OC.L10N.register(
     "announcementcenter",
     {
     "{author}, {time}" : "{author}, {time}",
+    "Comments" : "Sylwadau",
+    "Allow comments" : "Caniatáu sylwadau",
     "Visibility" : "Gwelededd",
     "{author}, {timestamp}" : "{author}, {timestamp}"
 },

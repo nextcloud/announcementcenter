@@ -4,6 +4,7 @@
     "Scheduled" : "Geplangt",
     "Everyone" : "Jiddereen",
     "Restricted" : "Ageschränkt",
-    "Announce" : "Ukënnegen"
+    "Announce" : "Ukënnegen",
+    "Allow comments" : "Kommentarer erlaben"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

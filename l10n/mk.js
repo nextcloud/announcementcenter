@@ -9,6 +9,7 @@ OC.L10N.register(
     "Everyone" : "Сите",
     "Restricted" : "Ограничена",
     "Announce" : "Објави",
+    "Allow comments" : "Дозволи коментари",
     "Visibility" : "Видливост"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

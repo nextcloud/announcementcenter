@@ -1,6 +1,6 @@
 { "translations": {
-    "You announced “{announcement}”" : "Du tillkännagav ”{announcement}”",
-    "{actor} announced “{announcement}”" : "{actor} tillkännagav ”{announcement}”",
+    "You announced “{announcement}”" : "Du publicerade meddelandet ”{announcement}”",
+    "{actor} announced “{announcement}”" : "{actor} publicerade meddelandet ”{announcement}”",
     "You posted an announcement" : "Du publicerade ett meddelande",
     "{actor} posted an announcement" : "{actor} publicerade ett meddelande",
     "The announcement does not exist anymore" : "Meddelandet finns inte längre",
@@ -50,8 +50,8 @@
     "Allow comments" : "Tillåt kommentarer",
     "Visibility" : "Synlighet",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Dessa grupper kommer att kunna se meddelandet. Om ingen grupp väljs kan alla användare se det.",
-    "Schedule announcement time" : "Schemalägg publicering",
-    "Schedule deletion time" : "Schemalägg borttagning",
+    "Schedule announcement time" : "Schemalägg tid för publicering",
+    "Schedule deletion time" : "Schemalägg tid för borttagning",
     "{author}, {timestamp}" : "{author}, {timestamp}"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

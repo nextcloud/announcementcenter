@@ -24,6 +24,7 @@ OC.L10N.register(
     "Everyone" : "Tol mundu",
     "Restricted" : "Restrinxóse",
     "An error occurred while posting the announcement" : "Prodúxose un error mentanto s'espublizaba l'anunciu",
+    "Allow comments" : "Permitir los comentarios",
     "Visibility" : "Visibilidá"
 },
 "nplurals=2; plural=(n != 1);");

@@ -6,6 +6,7 @@ OC.L10N.register(
     "Scheduled" : "Geplangt",
     "Everyone" : "Jiddereen",
     "Restricted" : "Ageschränkt",
-    "Announce" : "Ukënnegen"
+    "Announce" : "Ukënnegen",
+    "Allow comments" : "Kommentarer erlaben"
 },
 "nplurals=2; plural=(n != 1);");
