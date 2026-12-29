@@ -18,6 +18,8 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IAppConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
+use OCP\IL10N;
+use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Mail\IEMailTemplate;
@@ -42,6 +44,8 @@ class NotificationQueueJobTest extends TestCase {
 	protected Manager&MockObject $manager;
 	protected IAppConfig&MockObject $appConfig;
 	protected IEmailValidator&MockObject $emailValidator;
+	protected IURLGenerator&MockObject $urlGenerator;
+	protected IL10N&MockObject $l10n;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -56,6 +60,9 @@ class NotificationQueueJobTest extends TestCase {
 		$this->manager = $this->createMock(Manager::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->emailValidator = $this->createMock(IEmailValidator::class);
+		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->l10n = $this->createMock(IL10N::class);
+		$this->l10n->method('t')->willReturnArgument(0);
 	}
 
 	protected function getJob(array $methods = []) {
@@ -71,6 +78,8 @@ class NotificationQueueJobTest extends TestCase {
 				$this->manager,
 				$this->appConfig,
 				$this->emailValidator,
+				$this->urlGenerator,
+				$this->l10n,
 			);
 		}
 
@@ -86,6 +95,8 @@ class NotificationQueueJobTest extends TestCase {
 				$this->manager,
 				$this->appConfig,
 				$this->emailValidator,
+				$this->urlGenerator,
+				$this->l10n,
 			])
 			->onlyMethods($methods)
 			->getMock();
@@ -261,10 +272,15 @@ class NotificationQueueJobTest extends TestCase {
 			->method('addHeading')
 			->with('subject')
 			->willReturnSelf();
-		$template
+		$template->expects(self::once())
 			->method('addBodyText')
-			->with('message')
-			->willReturnSelf();
+			->with('message', 'message');
+		$this->urlGenerator->method('linkToRouteAbsolute')
+			->with('announcementcenter.page.index', ['announcement' => 10])
+			->willReturn('https://cloud.example/announcement/10');
+		$template->expects(self::once())
+			->method('addBodyButton')
+			->with('Read announcement', 'https://cloud.example/announcement/10');
 		$template->expects(self::once())
 			->method('addFooter')
 			->willReturnSelf();
@@ -319,6 +335,30 @@ class NotificationQueueJobTest extends TestCase {
 			->willReturn($groups);
 
 		self::invokePrivate($job, 'createPublicity', [$announcement, $publicity, $email]);
+	}
+
+	public function testSetMailBodyGroupsLinesIntoParagraphs(): void {
+		$calls = [];
+		$template = $this->createMock(IEMailTemplate::class);
+		$template->method('addBodyText')
+			->willReturnCallback(function (string $text, $plainText) use (&$calls): void {
+				$calls[] = ['text', $text, $plainText];
+			});
+		$template->method('addBodyListItem')
+			->willReturnCallback(function (string $text) use (&$calls): void {
+				$calls[] = ['item', $text];
+			});
+
+		$message = "Line <one>\nline two\n\n\nIntro:\n* first\n- second\nOutro";
+		self::invokePrivate($this->getJob(), 'setMailBody', [$template, $message]);
+
+		self::assertSame([
+			['text', "Line &lt;one&gt;<br />\nline two", "Line <one>\nline two"],
+			['text', 'Intro:', 'Intro:'],
+			['item', 'first'],
+			['item', 'second'],
+			['text', 'Outro', 'Outro'],
+		], $calls);
 	}
 
 	public static function dataCreatePublicityEveryoneAndGroup(): array {

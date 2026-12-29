@@ -23,6 +23,8 @@ All notable changes to this project will be documented in this file.
   [#927](https://github.com/nextcloud/announcementcenter/issues/927)
 - Hide the activity and notification options when the respective app is disabled
   [#695](https://github.com/nextcloud/announcementcenter/issues/695)
+- Keep paragraphs together in emails and add a button to open the announcement
+  [#644](https://github.com/nextcloud/announcementcenter/issues/644)
 
 ## 7.5.2 – 2026-12-04
 ### Changed
