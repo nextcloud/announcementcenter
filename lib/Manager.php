@@ -17,7 +17,6 @@ use OCA\AnnouncementCenter\Model\Group;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Model\ReactionMapper;
-use OCA\Guests\UserBackend;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\BackgroundJob\IJobList;
@@ -432,14 +431,6 @@ class Manager {
 	}
 
 	/**
-	 * Guests can read announcements, but not react to them
-	 */
-	public function canReact(): bool {
-		$user = $this->userSession->getUser();
-		return $user instanceof IUser && !$user->getBackend() instanceof UserBackend;
-	}
-
-	/**
 	 * Add or remove a reaction of the current user
 	 *
 	 * @param string $reaction One of the emojis of {@see self::REACTIONS}
@@ -449,7 +440,7 @@ class Manager {
 	public function react(int $id, string $reaction, bool $add): Announcement {
 		$announcement = $this->getAnnouncement($id);
 		$user = $this->userSession->getUser();
-		if (!$user instanceof IUser || !$announcement->getAllowReactions() || !$this->canReact()) {
+		if (!$user instanceof IUser || !$announcement->getAllowReactions()) {
 			throw new \InvalidArgumentException('Reactions not allowed', 2);
 		}
 		$key = $this->getReactionKey($reaction);

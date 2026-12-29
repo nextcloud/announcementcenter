@@ -506,20 +506,6 @@ class ManagerTest extends TestCase {
 		$this->manager->react(23, '👍', true);
 	}
 
-	public function testCanReactGuest(): void {
-		if (!class_exists(\OCA\Guests\UserBackend::class)) {
-			self::markTestSkipped('Guests app is not available');
-		}
-
-		$user = $this->getUserMock('guest');
-		$user->method('getBackend')
-			->willReturn($this->createMock(\OCA\Guests\UserBackend::class));
-		$this->userSession->method('getUser')
-			->willReturn($user);
-
-		self::assertFalse($this->manager->canReact());
-	}
-
 	public function testGetReactions(): void {
 		$announcement = new Announcement();
 		$announcement->setId(23);

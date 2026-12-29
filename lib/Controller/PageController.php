@@ -83,7 +83,7 @@ class PageController extends Controller {
 		);
 		$this->initialState->provideInitialState(
 			'availableReactions',
-			$this->manager->canReact() ? array_values(Manager::REACTIONS) : []
+			array_values(Manager::REACTIONS)
 		);
 		$this->initialState->provideInitialState(
 			'groupRequired',
