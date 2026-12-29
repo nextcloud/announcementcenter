@@ -15,7 +15,10 @@ use OCP\App\IAppManager;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Comments\ICommentsManager;
+use OCP\IGroupManager;
 use OCP\IRequest;
+use OCP\IUser;
+use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
@@ -29,6 +32,8 @@ class PageControllerTest extends TestCase {
 	protected IInitialState&MockObject $initialState;
 	protected IAppConfig&MockObject $appConfig;
 	protected IAppManager&MockObject $appManager;
+	protected IGroupManager&MockObject $groupManager;
+	protected IUserSession&MockObject $userSession;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -39,6 +44,8 @@ class PageControllerTest extends TestCase {
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->appManager = $this->createMock(IAppManager::class);
+		$this->groupManager = $this->createMock(IGroupManager::class);
+		$this->userSession = $this->createMock(IUserSession::class);
 	}
 
 	protected function getController(): PageController {
@@ -50,21 +57,23 @@ class PageControllerTest extends TestCase {
 			$this->initialState,
 			$this->appConfig,
 			$this->appManager,
+			$this->groupManager,
+			$this->userSession,
 		);
 	}
 
 	public static function dataIndex(): array {
 		return [
-			[true, true, true, true, true, false, false, false, false, false, false],
-			[false, true, true, false, false, true, true, true, true, true, true],
-			[false, true, true, false, false, false, false, true, true, true, true],
-			[true, false, true, true, false, true, true, true, true, true, true],
-			[true, true, false, true, true, true, false, true, true, true, true],
+			[true, true, true, true, true, false, false, false, false, false, false, true],
+			[false, true, true, false, false, true, true, true, true, true, true, true],
+			[false, true, true, false, false, false, false, true, true, true, true, false],
+			[true, false, true, true, false, true, true, true, true, true, true, false],
+			[true, true, false, true, true, true, false, true, true, true, true, false],
 		];
 	}
 
 	#[DataProvider('dataIndex')]
-	public function testIndex(bool $isAdmin, bool $activityEnabled, bool $notificationsEnabled, bool $createActivitiesConfig, bool $createActivities, bool $createNotificationsConfig, bool $createNotifications, bool $sendEmailsConfig, bool $sendEmails, bool $allowCommentsConfig, bool $allowComments): void {
+	public function testIndex(bool $isAdmin, bool $activityEnabled, bool $notificationsEnabled, bool $createActivitiesConfig, bool $createActivities, bool $createNotificationsConfig, bool $createNotifications, bool $sendEmailsConfig, bool $sendEmails, bool $allowCommentsConfig, bool $allowComments, bool $isServerAdmin): void {
 		$this->manager->method('checkIsAdmin')
 			->willReturn($isAdmin);
 		$this->appConfig->method('getAppValueBool')
@@ -80,6 +89,20 @@ class PageControllerTest extends TestCase {
 				['activity', null, $activityEnabled],
 				['notifications', null, $notificationsEnabled],
 			]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('user');
+		$this->userSession->method('getUser')
+			->willReturn($user);
+		$this->groupManager->method('getUserGroupIds')
+			->with($user)
+			->willReturn(['admin']);
+		$this->groupManager->method('isAdmin')
+			->with('user')
+			->willReturn($isServerAdmin);
+		$this->appConfig->method('getAppValueArray')
+			->with('admin_groups', ['admin'])
+			->willReturn(['admin', 'editors']);
 
 		$calls = [
 			['isAdmin', $isAdmin],
@@ -91,6 +114,10 @@ class PageControllerTest extends TestCase {
 			['allowComments', $allowComments],
 			['activeId', 0],
 		];
+		if ($isServerAdmin) {
+			$calls[] = ['adminGroups', ['admin', 'editors']];
+			$calls[] = ['userGroups', ['admin']];
+		}
 		$this->initialState->method('provideInitialState')
 			->willReturnCallback(function () use (&$calls): void {
 				$expected = array_shift($calls);
@@ -100,6 +127,7 @@ class PageControllerTest extends TestCase {
 		$controller = $this->getController();
 		$response = $controller->index();
 
+		self::assertSame([], $calls);
 		self::assertSame('user', $response->getRenderAs());
 		self::assertSame('main', $response->getTemplateName());
 	}

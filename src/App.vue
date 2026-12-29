@@ -6,41 +6,59 @@
 <template>
 	<NcContent appName="announcementcenter">
 		<NcAppContent>
-			<NewForm v-if="isAdmin" />
+			<div class="app-wrapper">
+				<div class="app-wrapper__main">
+					<NewForm v-if="isAdmin" />
 
-			<transition-group name="fade-collapse" tag="div">
-				<Announcement
-					v-for="announcement in announcements"
-					:key="announcement.id"
-					:class="{ 'announcement--active': announcement.id === activeId }"
-					:isAdmin="isAdmin"
-					:authorId="announcement.author_id"
-					:scheduleTime="announcement.schedule_time"
-					:deleteTime="announcement.delete_time"
-					v-bind="announcement"
-					@click="onClickAnnouncement" />
-			</transition-group>
+					<transition-group name="fade-collapse" tag="div">
+						<Announcement
+							v-for="announcement in announcements"
+							:key="announcement.id"
+							:class="{ 'announcement--active': announcement.id === activeId }"
+							:isAdmin="isAdmin"
+							:authorId="announcement.author_id"
+							:scheduleTime="announcement.schedule_time"
+							:deleteTime="announcement.delete_time"
+							v-bind="announcement"
+							@click="onClickAnnouncement" />
+					</transition-group>
 
-			<div
-				v-if="hasMore && announcements.length"
-				:ref="observeLoadMore"
-				class="load-more">
-				<NcButton
-					:disabled="loading"
-					variant="secondary"
-					@click="loadAnnouncements">
-					{{ t('announcementcenter', 'Load more') }}
-				</NcButton>
+					<div
+						v-if="hasMore && announcements.length"
+						:ref="observeLoadMore"
+						class="load-more">
+						<NcButton
+							:disabled="loading"
+							variant="secondary"
+							@click="loadAnnouncements">
+							{{ t('announcementcenter', 'Load more') }}
+						</NcButton>
+					</div>
+
+					<NcEmptyContent
+						v-if="!announcements.length"
+						:name="t('announcementcenter', 'No announcements')"
+						:description="t('announcementcenter', 'There are currently no announcements …')">
+						<template #icon>
+							<span class="icon-announcementcenter-dark" />
+						</template>
+					</NcEmptyContent>
+				</div>
+
+				<div v-if="canChangeSettings" class="app-wrapper__settings">
+					<NcButton variant="tertiary" @click="settingsOpen = true">
+						<template #icon>
+							<IconCogOutline :size="20" />
+						</template>
+						{{ t('announcementcenter', 'App settings') }}
+					</NcButton>
+				</div>
 			</div>
 
-			<NcEmptyContent
-				v-if="!announcements.length"
-				:name="t('announcementcenter', 'No announcements')"
-				:description="t('announcementcenter', 'There are currently no announcements …')">
-				<template #icon>
-					<span class="icon-announcementcenter-dark" />
-				</template>
-			</NcEmptyContent>
+			<SettingsDialog
+				v-if="canChangeSettings"
+				v-model:open="settingsOpen"
+				@update:adminGroups="onAdminGroupsChanged" />
 		</NcAppContent>
 		<NcAppSidebar
 			:open="activeId !== 0 && activateAnnouncementHasComments"
@@ -62,8 +80,10 @@ import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
 import Announcement from './Components/Announcement.vue'
 import NewForm from './Components/NewForm.vue'
+import SettingsDialog from './Components/SettingsDialog.vue'
 import { getAnnouncements } from './services/announcementsService.js'
 
 // Page size of the announcements API
@@ -74,17 +94,21 @@ export default {
 
 	components: {
 		Announcement,
+		IconCogOutline,
 		NcAppContent,
 		NcAppSidebar,
 		NcButton,
 		NcContent,
 		NcEmptyContent,
 		NewForm,
+		SettingsDialog,
 	},
 
 	data() {
 		return {
 			isAdmin: loadState('announcementcenter', 'isAdmin'),
+			canChangeSettings: loadState('announcementcenter', 'adminGroups', null) !== null,
+			settingsOpen: false,
 			commentsView: null,
 			activeId: 0,
 			hasMore: true,
@@ -146,6 +170,16 @@ export default {
 
 	methods: {
 		t,
+
+		/**
+		 * Re-evaluate whether the current user is still allowed to post
+		 *
+		 * @param {string[]} adminGroups the groups that are allowed to post
+		 */
+		onAdminGroupsChanged(adminGroups) {
+			const userGroups = loadState('announcementcenter', 'userGroups')
+			this.isAdmin = adminGroups.some((group) => userGroups.includes(group))
+		},
 
 		/**
 		 * (Re-)observe the "Load more" button, so it also triggers while it stays visible after a render
@@ -223,6 +257,27 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// Fills the scrollable content area, so the settings button sticks to its bottom start corner
+.app-wrapper {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+
+	&__main {
+		flex: 1;
+	}
+
+	&__settings {
+		position: sticky;
+		bottom: calc(2 * var(--default-grid-baseline));
+		align-self: flex-start;
+		margin: calc(2 * var(--default-grid-baseline));
+		border-radius: var(--border-radius-element);
+		// Keeps the button readable while announcements scroll underneath
+		background-color: var(--color-main-background);
+	}
+}
+
 .load-more {
 	display: flex;
 	justify-content: center;

@@ -18,7 +18,9 @@ use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Comments\ICommentsManager;
+use OCP\IGroupManager;
 use OCP\IRequest;
+use OCP\IUserSession;
 use OCP\Util;
 
 class PageController extends Controller {
@@ -30,6 +32,8 @@ class PageController extends Controller {
 		protected IInitialState $initialState,
 		protected IAppConfig $appConfig,
 		protected IAppManager $appManager,
+		protected IGroupManager $groupManager,
+		protected IUserSession $userSession,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -75,6 +79,17 @@ class PageController extends Controller {
 			'activeId',
 			$announcement
 		);
+		$user = $this->userSession->getUser();
+		if ($user !== null && $this->groupManager->isAdmin($user->getUID())) {
+			$this->initialState->provideInitialState(
+				'adminGroups',
+				$this->appConfig->getAppValueArray('admin_groups', ['admin'])
+			);
+			$this->initialState->provideInitialState(
+				'userGroups',
+				$this->groupManager->getUserGroupIds($user)
+			);
+		}
 
 		$this->commentsManager->load();
 		Util::addScript('announcementcenter', 'announcementcenter-main', 'comments');

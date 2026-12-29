@@ -59,10 +59,6 @@
 		<command>OCA\AnnouncementCenter\Command\RemoveNotifications</command>
 	</commands>
 
-	<settings>
-		<admin>OCA\AnnouncementCenter\Settings\Admin</admin>
-	</settings>
-
 	<activity>
 		<settings>
 			<setting>OCA\AnnouncementCenter\Activity\Setting</setting>
