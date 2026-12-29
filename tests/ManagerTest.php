@@ -424,6 +424,86 @@ class ManagerTest extends TestCase {
 		], $this->manager->getReactionUsers(23, '🎉'));
 	}
 
+	public static function dataCanAnnounceTo(): array {
+		return [
+			'not restricted' => [false, false, ['gid1'], [], true],
+			'admin' => [true, true, ['gid1'], [], true],
+			'own groups' => [true, false, ['gid1', 'gid2'], ['gid1', 'gid2'], true],
+			'foreign group' => [true, false, ['gid1'], ['gid1', 'gid2'], false],
+			'everyone' => [true, false, ['gid1'], [], false],
+		];
+	}
+
+	#[DataProvider('dataCanAnnounceTo')]
+	public function testCanAnnounceTo(bool $restrict, bool $isAdmin, array $userGroups, array $groups, bool $expected): void {
+		$this->appConfig->method('getAppValueBool')
+			->with('restrict_to_own_groups')
+			->willReturn($restrict);
+		$this->setUserGroups($userGroups);
+		$this->groupManager->method('isAdmin')
+			->with('uid')
+			->willReturn($isAdmin);
+
+		self::assertSame($expected, $this->manager->canAnnounceTo($groups));
+	}
+
+	public static function dataGetAnnouncementRestrictedToOwnGroups(): array {
+		return [
+			'own group' => ['other', ['gid1'], true],
+			'foreign group' => ['other', ['gid2'], false],
+			'own announcement' => ['uid', [], true],
+		];
+	}
+
+	#[DataProvider('dataGetAnnouncementRestrictedToOwnGroups')]
+	public function testGetAnnouncementRestrictedToOwnGroups(string $author, array $groups, bool $visible): void {
+		$announcement = $this->mockReactableAnnouncement(true, $groups);
+		$announcement->setUser($author);
+		$this->appConfig->method('getAppValueBool')
+			->willReturn(true);
+		$this->setUserGroups(['admin', 'gid1']);
+		$this->groupManager->method('isInGroup')
+			->willReturn(true);
+
+		if (!$visible) {
+			$this->expectException(AnnouncementDoesNotExistException::class);
+		}
+		self::assertSame($announcement, $this->manager->getAnnouncement(23));
+	}
+
+	public static function dataCanManage(): array {
+		return [
+			'not restricted' => [false, 'other', ['everyone'], true],
+			'own group' => [true, 'other', ['gid1'], true],
+			'everyone' => [true, 'other', ['everyone'], false],
+			'also a foreign group' => [true, 'other', ['gid1', 'gid2'], false],
+			'own announcement' => [true, 'uid', ['everyone'], true],
+		];
+	}
+
+	#[DataProvider('dataCanManage')]
+	public function testCanManage(bool $restrict, string $author, array $groups, bool $expected): void {
+		$announcement = $this->mockReactableAnnouncement(true, $groups);
+		$announcement->setUser($author);
+		$this->appConfig->method('getAppValueBool')
+			->willReturn($restrict);
+		$this->setUserGroups(['admin', 'gid1']);
+		$this->groupManager->method('isInGroup')
+			->willReturn(true);
+
+		self::assertSame($expected, $this->manager->canManage($announcement));
+	}
+
+	public function testCanManageNoPoster(): void {
+		$this->appConfig->method('getAppValueArray')
+			->willReturn(['admin']);
+		$this->setUserGroups(['gid1']);
+		$this->groupManager->method('isInGroup')
+			->willReturn(false);
+
+		self::assertFalse($this->manager->canManage(new Announcement()));
+	}
+
 	protected function getUserMock($uid) {
 		$user = $this->createMock(IUser::class);
 		$user

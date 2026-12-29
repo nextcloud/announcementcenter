@@ -67,6 +67,12 @@ class APIController extends OCSController {
 				Http::STATUS_FORBIDDEN
 			);
 		}
+		if (!$this->manager->canAnnounceTo($groups)) {
+			return new DataResponse(
+				['error' => $this->l->t('You can only announce to groups you are a member of')],
+				Http::STATUS_FORBIDDEN
+			);
+		}
 		$user = $this->userSession->getUser();
 		$userId = $user instanceof IUser ? $user->getUID() : '';
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
@@ -105,7 +111,7 @@ class APIController extends OCSController {
 			'reactions' => $announcement->getAllowReactions() ? $this->manager->getReactions($announcement) : false,
 		];
 
-		if ($this->manager->checkIsAdmin()) {
+		if ($this->manager->canManage($announcement)) {
 			$result['schedule_time'] = $announcement->getScheduleTime();
 			$result['delete_time'] = $announcement->getDeleteTime();
 
@@ -155,6 +161,9 @@ class APIController extends OCSController {
 
 		try {
 			$announcement = $this->manager->getAnnouncement($id);
+			if (!$this->manager->canManage($announcement)) {
+				return new DataResponse([], Http::STATUS_FORBIDDEN);
+			}
 
 			$this->manager->delete($id);
 
@@ -179,6 +188,15 @@ class APIController extends OCSController {
 				['message' => 'Logged in user must be an admin'],
 				Http::STATUS_FORBIDDEN
 			);
+		}
+
+		try {
+			$announcement = $this->manager->getAnnouncement($id);
+		} catch (AnnouncementDoesNotExistException) {
+			return new DataResponse([], Http::STATUS_NOT_FOUND);
+		}
+		if (!$this->manager->canManage($announcement)) {
+			return new DataResponse([], Http::STATUS_FORBIDDEN);
 		}
 
 		$this->manager->removeNotifications($id);
@@ -238,7 +256,14 @@ class APIController extends OCSController {
 			);
 		}
 
-		$groups = $this->groupManager->search($search, 25);
+		if ($this->manager->isRestrictedToOwnGroups()) {
+			$groups = array_filter(
+				$this->groupManager->getUserGroups($this->userSession->getUser()),
+				static fn (IGroup $group): bool => $search === '' || stripos($group->getDisplayName(), $search) !== false,
+			);
+		} else {
+			$groups = $this->groupManager->search($search, 25);
+		}
 		$results = [];
 		foreach ($groups as $group) {
 			$results[] = [

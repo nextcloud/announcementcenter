@@ -78,6 +78,8 @@ class PageControllerTest extends TestCase {
 			->willReturn($isAdmin);
 		$this->manager->method('canReact')
 			->willReturn($isAdmin);
+		$this->manager->method('isRestrictedToOwnGroups')
+			->willReturn(!$isServerAdmin);
 		$this->appConfig->method('getAppValueBool')
 			->willReturnMap([
 				['create_activities', true, $createActivitiesConfig],
@@ -85,6 +87,7 @@ class PageControllerTest extends TestCase {
 				['send_emails', true, $sendEmailsConfig],
 				['allow_comments', true, $allowCommentsConfig],
 				['allow_reactions', true, !$allowCommentsConfig],
+				['restrict_to_own_groups', false, true],
 			]);
 
 		$this->appManager->method('isEnabledForUser')
@@ -117,10 +120,12 @@ class PageControllerTest extends TestCase {
 			['allowComments', $allowComments],
 			['allowReactions', !$allowComments],
 			['availableReactions', $isAdmin ? ['👍', '👎', '😄', '🎉', '😕', '❤️', '🚀', '👀'] : []],
+			['groupRequired', !$isServerAdmin],
 			['activeId', 0],
 		];
 		if ($isServerAdmin) {
 			$calls[] = ['adminGroups', ['admin', 'editors']];
+			$calls[] = ['restrictToOwnGroups', true];
 			$calls[] = ['userGroups', ['admin']];
 		}
 		$this->initialState->method('provideInitialState')

@@ -80,9 +80,10 @@ class AnnouncementMapper extends QBMapper {
 	 * @param array $userGroups
 	 * @param int $offsetId
 	 * @param int $limit
+	 * @param ?string $author Also return the announcements of this user, regardless of their groups
 	 * @return list<Announcement>
 	 */
-	public function getAnnouncements(array $userGroups, int $offsetId = 0, int $limit = 7): array {
+	public function getAnnouncements(array $userGroups, int $offsetId = 0, int $limit = 7, ?string $author = null): array {
 		$query = $this->db->getQueryBuilder();
 
 		$query->select('a.announcement_id')
@@ -94,8 +95,12 @@ class AnnouncementMapper extends QBMapper {
 		if (!empty($userGroups)) {
 			$query->leftJoin('a', 'announcements_map', 'ag', $query->expr()->eq(
 				'a.announcement_id', 'ag.announcement_id'
-			))
-				->andWhere($query->expr()->in('ag.gid', $query->createNamedParameter($userGroups, IQueryBuilder::PARAM_STR_ARRAY)));
+			));
+			$visible = [$query->expr()->in('ag.gid', $query->createNamedParameter($userGroups, IQueryBuilder::PARAM_STR_ARRAY))];
+			if ($author !== null) {
+				$visible[] = $query->expr()->eq('a.announcement_user', $query->createNamedParameter($author));
+			}
+			$query->andWhere($query->expr()->orX(...$visible));
 		}
 
 		if ($offsetId > 0) {

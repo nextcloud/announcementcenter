@@ -15,7 +15,7 @@
 							v-for="announcement in announcements"
 							:key="announcement.id"
 							:class="{ 'announcement--active': announcement.id === activeId }"
-							:isAdmin="isAdmin"
+							:isAdmin="isAdmin && announcement.groups !== null"
 							:authorId="announcement.author_id"
 							:scheduleTime="announcement.schedule_time"
 							:deleteTime="announcement.delete_time"

@@ -155,6 +155,8 @@ class APIControllerTest extends TestCase {
 			$this->manager->expects(self::once())
 				->method('getAnnouncement')
 				->with($id);
+			$this->manager->method('canManage')
+				->willReturn(true);
 			$this->manager->expects(self::once())
 				->method('delete')
 				->with($id);
@@ -183,6 +185,8 @@ class APIControllerTest extends TestCase {
 		$this->manager->expects(self::once())
 			->method('checkIsAdmin')
 			->willReturn(true);
+		$this->manager->method('canManage')
+			->willReturn(true);
 		$this->manager->expects(self::once())
 			->method('removeNotifications')
 			->with(42);
@@ -206,6 +210,65 @@ class APIControllerTest extends TestCase {
 		$response = $this->getController()->removeNotifications(42);
 
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame([], $this->auditEvents);
+	}
+
+	public function testDeleteAndRemoveNotificationsNotManageable(): void {
+		$this->manager->method('checkIsAdmin')
+			->willReturn(true);
+		$this->manager->method('canManage')
+			->willReturn(false);
+		$this->manager->expects(self::never())
+			->method('delete');
+		$this->manager->expects(self::never())
+			->method('removeNotifications');
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $this->getController()->delete(42)->getStatus());
+		self::assertSame(Http::STATUS_FORBIDDEN, $this->getController()->removeNotifications(42)->getStatus());
+		self::assertSame([], $this->auditEvents);
+	}
+
+	public static function dataGetManageDetails(): array {
+		return [
+			[true],
+			[false],
+		];
+	}
+
+	#[DataProvider('dataGetManageDetails')]
+	public function testGetManageDetails(bool $canManage): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setSubject('subject');
+		$announcement->setMessage('message');
+		$this->manager->method('getAnnouncements')
+			->willReturn([$announcement]);
+		$this->manager->method('canManage')
+			->with($announcement)
+			->willReturn($canManage);
+		$this->manager->method('getGroups')
+			->willReturn(['everyone']);
+
+		$data = $this->getController()->get()->getData()[0];
+
+		self::assertSame($canManage ? [['id' => 'everyone', 'name' => 'everyone']] : null, $data['groups']);
+		self::assertSame($canManage, array_key_exists('notifications', $data));
+		self::assertSame($canManage, array_key_exists('schedule_time', $data));
+	}
+
+	public function testRemoveNotificationsInvisibleAnnouncement(): void {
+		$this->manager->method('checkIsAdmin')
+			->willReturn(true);
+		$this->manager->method('getAnnouncement')
+			->with(42)
+			->willThrowException(new AnnouncementDoesNotExistException());
+		$this->manager->expects(self::never())
+			->method('removeNotifications');
+
+		$response = $this->getController()->removeNotifications(42);
+
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
 		self::assertSame([], $this->auditEvents);
 	}
 
@@ -281,6 +344,8 @@ class APIControllerTest extends TestCase {
 	}
 
 	public function testAddLogsAuditEvent(): void {
+		$this->manager->method('canAnnounceTo')
+			->willReturn(true);
 		$this->manager
 			->method('checkIsAdmin')
 			->willReturn(true);
@@ -314,6 +379,8 @@ class APIControllerTest extends TestCase {
 
 	#[DataProvider('dataAddThrows')]
 	public function testAddThrows(string $subject, int $code, array $expectedData): void {
+		$this->manager->method('canAnnounceTo')
+			->willReturn(true);
 		$this->manager->expects(self::once())
 			->method('checkIsAdmin')
 			->willReturn(true);
@@ -349,6 +416,23 @@ class APIControllerTest extends TestCase {
 
 		self::assertInstanceOf(DataResponse::class, $response);
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+	}
+
+	public function testAddForeignGroup(): void {
+		$this->manager->method('checkIsAdmin')
+			->willReturn(true);
+		$this->manager->expects(self::once())
+			->method('canAnnounceTo')
+			->with(['gid1'])
+			->willReturn(false);
+		$this->manager->expects(self::never())
+			->method('announce');
+
+		$response = $this->getController()->add('subject', '', '', ['gid1'], true, true, true, true);
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame(['error' => 'You can only announce to groups you are a member of'], $response->getData());
+		self::assertSame([], $this->auditEvents);
 	}
 
 	public static function dataAdd(): array {
@@ -410,5 +494,24 @@ class APIControllerTest extends TestCase {
 		$response = $controller->searchGroups($pattern);
 		self::assertSame($code, $response->getStatus());
 		self::assertSame($expected, $response->getData());
+	}
+
+	public function testSearchGroupRestrictedToOwnGroups(): void {
+		$this->manager->method('checkIsAdmin')
+			->willReturn(true);
+		$this->manager->method('isRestrictedToOwnGroups')
+			->willReturn(true);
+		$user = $this->getUserMock('author', 'author');
+		$this->userSession->method('getUser')
+			->willReturn($user);
+		$this->groupManager->expects(self::never())
+			->method('search');
+		$this->groupManager->method('getUserGroups')
+			->with($user)
+			->willReturn(['gid1' => $this->getGroupMock('gid1'), 'other' => $this->getGroupMock('other')]);
+
+		$response = $this->getController()->searchGroups('GID');
+
+		self::assertSame([['id' => 'gid1', 'label' => 'gid1-displayname']], $response->getData());
 	}
 }

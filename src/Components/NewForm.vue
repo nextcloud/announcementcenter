@@ -22,9 +22,13 @@
 			:placeholder="t('announcementcenter', 'Write announcement text, Markdown can be used …')" />
 
 		<div class="announcement__form__buttons">
+			<span v-if="groupRequired && !groups.length" class="announcement__form__hint">
+				{{ t('announcementcenter', 'Select at least one group in the options to announce') }}
+			</span>
+
 			<NcButton
 				variant="primary"
-				:disabled="!subject"
+				:disabled="!subject || (groupRequired && !groups.length)"
 				@click="onAnnounce">
 				{{ t('announcementcenter', 'Announce') }}
 			</NcButton>
@@ -54,10 +58,12 @@
 					trackBy="id"
 					:multiple="true"
 					:inputLabel="t('announcementcenter', 'Visibility')"
-					:placeholder="t('announcementcenter', 'Everyone')"
-					:title="t('announcementcenter', 'These groups will be able to see the announcement. If no group is selected, all users can see it.')"
+					:placeholder="groupRequired ? t('announcementcenter', 'Select groups') : t('announcementcenter', 'Everyone')"
+					:title="groupRequired
+						? t('announcementcenter', 'These groups will be able to see the announcement. At least one group has to be selected.')
+						: t('announcementcenter', 'These groups will be able to see the announcement. If no group is selected, all users can see it.')"
 					@search="onSearchChanged">
-					{{ t('announcementcenter', 'Everyone') }}
+					{{ groupRequired ? t('announcementcenter', 'Select groups') : t('announcementcenter', 'Everyone') }}
 				</NcActionInput>
 				<NcActionSeparator />
 				<NcActionInput
@@ -134,6 +140,7 @@ export default {
 			userData: {},
 			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
 			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
+			groupRequired: loadState('announcementcenter', 'groupRequired'),
 			defaults,
 			...defaults,
 			groups: [],
@@ -269,6 +276,12 @@ export default {
 		:deep(.button-vue) {
 			margin-right: 10px;
 		}
+	}
+
+	&__hint {
+		align-self: center;
+		margin-inline-end: 10px;
+		color: var(--color-text-maxcontrast);
 	}
 
 	&__timepicker {
