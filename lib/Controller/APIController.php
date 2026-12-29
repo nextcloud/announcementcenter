@@ -15,6 +15,7 @@ use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
@@ -47,6 +48,7 @@ class APIController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/announcements')]
 	public function get(int $offset = 0): DataResponse {
 		$announcements = $this->manager->getAnnouncements($offset);
 		$data = array_map($this->renderAnnouncement(...), $announcements);
@@ -57,6 +59,7 @@ class APIController extends OCSController {
 	 * @param list<string> $groups
 	 */
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements')]
 	public function add(string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return new DataResponse(
@@ -141,6 +144,7 @@ class APIController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}')]
 	public function delete(int $id): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return new DataResponse(
@@ -168,6 +172,7 @@ class APIController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/notifications')]
 	public function removeNotifications(int $id): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return new DataResponse(
@@ -185,6 +190,7 @@ class APIController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/announcements/{id}/reactions')]
 	public function getReactionUsers(int $id, string $reaction): DataResponse {
 		try {
 			return new DataResponse($this->manager->getReactionUsers($id, $reaction));
@@ -196,11 +202,13 @@ class APIController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements/{id}/reactions')]
 	public function addReaction(int $id, string $reaction): DataResponse {
 		return $this->react($id, $reaction, true);
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/reactions')]
 	public function deleteReaction(int $id, string $reaction): DataResponse {
 		return $this->react($id, $reaction, false);
 	}
@@ -221,6 +229,7 @@ class APIController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/groups')]
 	public function searchGroups(string $search): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return new DataResponse(
