@@ -17,6 +17,13 @@
 				v-model="adminGroups"
 				:label="t('announcementcenter', 'Groups allowed to post')"
 				@update:modelValue="updateGroups" />
+			<NcFormBox>
+				<NcFormBoxSwitch
+					:modelValue="restrictToOwnGroups"
+					:label="t('announcementcenter', 'Limit posting to own groups')"
+					:description="t('announcementcenter', 'Except for administrators, announcements can only be posted to, and managed for, groups the author is a member of.')"
+					@update:modelValue="setRestrictToOwnGroups" />
+			</NcFormBox>
 		</NcAppSettingsSection>
 
 		<NcAppSettingsSection
@@ -87,6 +94,7 @@ export default {
 		return {
 			defaults,
 			adminGroups: loadState('announcementcenter', 'adminGroups'),
+			restrictToOwnGroups: loadState('announcementcenter', 'restrictToOwnGroups'),
 			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
 			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
 		}
@@ -117,6 +125,12 @@ export default {
 		setDefault(key, configKey, enabled) {
 			this.saveConfig(configKey, enabled ? 'yes' : 'no', () => {
 				this.defaults[key] = enabled
+			})
+		},
+
+		setRestrictToOwnGroups(enabled) {
+			this.saveConfig('restrict_to_own_groups', enabled ? 'yes' : 'no', () => {
+				this.restrictToOwnGroups = enabled
 			})
 		},
 

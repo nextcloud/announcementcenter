@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
   [#119](https://github.com/nextcloud/announcementcenter/issues/119)
 - React to announcements with emojis, can be disabled per announcement
   [#474](https://github.com/nextcloud/announcementcenter/issues/474)
+- Option to limit posting to the groups the author is a member of
+  [#371](https://github.com/nextcloud/announcementcenter/issues/371)
 
 ### Changed
 - Updated translations

@@ -86,6 +86,10 @@ class PageController extends Controller {
 			$this->manager->canReact() ? array_values(Manager::REACTIONS) : []
 		);
 		$this->initialState->provideInitialState(
+			'groupRequired',
+			$this->manager->isRestrictedToOwnGroups()
+		);
+		$this->initialState->provideInitialState(
 			'activeId',
 			$announcement
 		);
@@ -94,6 +98,10 @@ class PageController extends Controller {
 			$this->initialState->provideInitialState(
 				'adminGroups',
 				$this->appConfig->getAppValueArray('admin_groups', ['admin'])
+			);
+			$this->initialState->provideInitialState(
+				'restrictToOwnGroups',
+				$this->appConfig->getAppValueBool('restrict_to_own_groups')
 			);
 			$this->initialState->provideInitialState(
 				'userGroups',

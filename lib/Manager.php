@@ -196,8 +196,8 @@ class Manager {
 		}
 
 		$userGroups = $this->getUserGroups();
-		$memberOfAdminGroups = array_intersect($this->getAdminGroups(), $userGroups);
-		if (!empty($memberOfAdminGroups)) {
+		$author = $this->getOwnGroupsAuthor();
+		if ($this->seesAllAnnouncements($userGroups) || ($author !== null && $announcement->getUser() === $author)) {
 			return $announcement;
 		}
 
@@ -238,12 +238,11 @@ class Manager {
 	 */
 	public function getAnnouncements(int $offsetId = 0, int $limit = 7): array {
 		$userGroups = $this->getUserGroups();
-		$memberOfAdminGroups = array_intersect($this->getAdminGroups(), $userGroups);
-		if (!empty($memberOfAdminGroups)) {
+		if ($this->seesAllAnnouncements($userGroups)) {
 			$userGroups = [];
 		}
 
-		$announcements = $this->announcementMapper->getAnnouncements($userGroups, $offsetId, $limit);
+		$announcements = $this->announcementMapper->getAnnouncements($userGroups, $offsetId, $limit, $this->getOwnGroupsAuthor());
 
 		return $announcements;
 	}
@@ -502,6 +501,63 @@ class Manager {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the user can only announce to, and manage the announcements of,
+	 * groups they are a member of. Never the case for administrators.
+	 */
+	public function isRestrictedToOwnGroups(): bool {
+		$user = $this->userSession->getUser();
+		return $this->appConfig->getAppValueBool('restrict_to_own_groups')
+			&& !($user instanceof IUser && $this->groupManager->isAdmin($user->getUID()));
+	}
+
+	/**
+	 * @param string[] $groups
+	 */
+	public function canAnnounceTo(array $groups): bool {
+		if (!$this->isRestrictedToOwnGroups()) {
+			return true;
+		}
+
+		$user = $this->userSession->getUser();
+		return $groups !== []
+			&& $user instanceof IUser
+			&& array_diff($groups, $this->groupManager->getUserGroupIds($user)) === [];
+	}
+
+	/**
+	 * Whether the user can delete the announcement and its notifications.
+	 * Posters restricted to their own groups can only manage their own
+	 * announcements and the ones only visible to groups they are a member of.
+	 */
+	public function canManage(Announcement $announcement): bool {
+		if (!$this->checkIsAdmin()) {
+			return false;
+		}
+
+		return !$this->isRestrictedToOwnGroups()
+			|| $announcement->getUser() === $this->userSession->getUser()?->getUID()
+			|| $this->canAnnounceTo($this->getGroups($announcement));
+	}
+
+	/**
+	 * @param string[] $userGroups
+	 */
+	protected function seesAllAnnouncements(array $userGroups): bool {
+		return !$this->isRestrictedToOwnGroups()
+			&& !empty(array_intersect($this->getAdminGroups(), $userGroups));
+	}
+
+	/**
+	 * User id of a poster that is restricted to their own groups, so they keep
+	 * access to their own announcements that are not published to a group yet
+	 */
+	protected function getOwnGroupsAuthor(): ?string {
+		return $this->isRestrictedToOwnGroups() && $this->checkIsAdmin()
+			? $this->userSession->getUser()?->getUID()
+			: null;
 	}
 
 	/**
