@@ -105,8 +105,13 @@ class Announce extends Command {
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		// required
 		$user = $input->getArgument('user');
-		if (!$this->userManager->userExists($user)) {
+		$userObject = $this->userManager->get($user);
+		if ($userObject === null) {
 			$output->writeln("User <$user> in unknown.");
+			return 1;
+		}
+		if (!$userObject->isEnabled()) {
+			$output->writeln("User <$user> is disabled.");
 			return 1;
 		}
 		$subject = $input->getArgument('subject');
