@@ -77,14 +77,14 @@ class Announce extends Command {
 				'schedule-time',
 				's',
 				InputOption::VALUE_OPTIONAL,
-				'Publishing time of the announcement (see php strtotime)',
+				'Publishing time of the announcement as unix timestamp, date or relative time, e.g. "2030-12-31 18:30", "2030-12-31 18:30 Europe/Berlin", "tomorrow 08:00" or "+2 hours" (server timezone unless specified, quotes are required when the value contains spaces)',
 				null,
 			)
 			->addOption(
 				'delete-time',
 				'd',
 				InputOption::VALUE_OPTIONAL,
-				'Deletion time of the announcement (see php strtotime)',
+				'Deletion time of the announcement, same formats as --schedule-time, e.g. "2031-01-31 18:30" or "+7 days"',
 				null,
 			)
 			->addOption(
