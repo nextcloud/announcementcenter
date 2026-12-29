@@ -14,11 +14,9 @@
 			maxlength="512"
 			:placeholder="t('announcementcenter', 'New announcement subject')">
 
-		<textarea
+		<NcRichContenteditable
 			v-model="message"
-			class="announcement__form__message"
-			name="message"
-			rows="4"
+			multiline
 			:placeholder="t('announcementcenter', 'Write announcement text, Markdown can be used …')" />
 
 		<div class="announcement__form__buttons">
@@ -100,6 +98,7 @@ import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcRichContenteditable from '@nextcloud/vue/components/NcRichContenteditable'
 import IconClockEnd from 'vue-material-design-icons/ClockEnd.vue'
 import IconClockStart from 'vue-material-design-icons/ClockStart.vue'
 import {
@@ -118,6 +117,7 @@ export default {
 		NcActionInput,
 		NcActionSeparator,
 		NcButton,
+		NcRichContenteditable,
 	},
 
 	data() {
@@ -236,11 +236,6 @@ export default {
 	&__subject {
 		width: 100%;
 		font-weight: bold;
-	}
-
-	&__message {
-		width: 100%;
-		resize: vertical;
 	}
 
 	&__buttons {
