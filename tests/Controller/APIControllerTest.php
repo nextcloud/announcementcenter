@@ -232,6 +232,25 @@ class APIControllerTest extends TestCase {
 		$this->assertOperation(Operation::AnnouncementCreated, $this->auditEvents[0]);
 	}
 
+	public function testGetRendersMentionsOfExistingUsers(): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setSubject('subject');
+		$announcement->setMessage('Hi @alice and @deleted');
+		$this->manager->method('getAnnouncements')->willReturn([$announcement]);
+		$this->manager->method('getMentionedUserIds')->with($announcement)->willReturn(['deleted', 'alice']);
+		$this->userManager->method('getDisplayName')->willReturnMap([
+			['author', 'Author'],
+			['alice', 'Alice A.'],
+			['deleted', null],
+		]);
+
+		$data = $this->getController()->get()->getData();
+
+		self::assertSame([['id' => 'alice', 'label' => 'Alice A.']], $data[0]['mentions']);
+	}
+
 	public static function dataAddThrows(): array {
 		return [
 			['', 2, ['error' => 'The subject is too long or empty']],

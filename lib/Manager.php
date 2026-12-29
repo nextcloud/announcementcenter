@@ -256,6 +256,22 @@ class Manager {
 		return (int)$count;
 	}
 
+	/**
+	 * @return list<string> User ids mentioned in the message, longest first
+	 */
+	public function getMentionedUserIds(Announcement $announcement): array {
+		$comment = $this->commentsManager->create('users', $announcement->getUser(), 'announcement', (string)$announcement->getId());
+		$comment->setMessage($announcement->getMessage(), 0);
+
+		$userIds = [];
+		foreach ($comment->getMentions() as $mention) {
+			if ($mention['type'] === 'user') {
+				$userIds[] = $mention['id'];
+			}
+		}
+		return $userIds;
+	}
+
 	public function getNumberOfComments(Announcement $announcement): int {
 		return $this->commentsManager->getNumberOfCommentsForObject('announcement', (string)$announcement->getId());
 	}

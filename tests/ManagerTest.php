@@ -18,6 +18,7 @@ use OCA\AnnouncementCenter\NotificationQueueJob;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\BackgroundJob\IJobList;
+use OCP\Comments\IComment;
 use OCP\Comments\ICommentsManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICache;
@@ -81,6 +82,29 @@ class ManagerTest extends TestCase {
 		$query = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
 		$query->delete('announcements')->executeStatement();
 		$query->delete('announcements_map')->executeStatement();
+	}
+
+	public function testGetMentionedUserIds(): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setMessage(str_repeat('a', 2000) . ' @alice @"group/staff"');
+
+		$comment = $this->createMock(IComment::class);
+		$comment->expects(self::once())
+			->method('setMessage')
+			->with($announcement->getMessage(), 0)
+			->willReturnSelf();
+		$comment->method('getMentions')->willReturn([
+			['type' => 'group', 'id' => 'staff'],
+			['type' => 'user', 'id' => 'alice'],
+		]);
+		$this->commentsManager->expects(self::once())
+			->method('create')
+			->with('users', 'author', 'announcement', '7')
+			->willReturn($comment);
+
+		self::assertSame(['alice'], $this->manager->getMentionedUserIds($announcement));
 	}
 
 	public function testGetUnreadCountCachesNotificationCount(): void {
