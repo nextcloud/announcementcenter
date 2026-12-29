@@ -97,7 +97,7 @@ class NotificationQueueJob extends QueuedJob {
 		$template->setSubject($announcement->getSubject());
 		$template->addHeader();
 		$template->addHeading($announcement->getSubject());
-		$this->setMailBody($template, $announcement->getPlainMessage());
+		$this->setMailBody($template, $this->manager->replaceMentions($announcement, $announcement->getPlainMessage()));
 		$template->addBodyButton(
 			$this->l10n->t('Read announcement'),
 			$this->urlGenerator->linkToRouteAbsolute('announcementcenter.page.index', [

@@ -69,7 +69,11 @@ class Provider implements IProvider {
 			} else {
 				$subject = $l->t('{actor} announced “{announcement}”');
 			}
-			$event->setParsedMessage($announcement->getMessage());
+			$event->setParsedMessage($this->manager->replaceMentions($announcement, $announcement->getMessage()));
+			$richMessage = $this->manager->getRichMessage($announcement);
+			if ($richMessage !== null) {
+				$event->setRichMessage($richMessage['message'], $richMessage['parameters']);
+			}
 		} catch (AnnouncementDoesNotExistException) {
 			$parsedParameters = $this->getParsedParameters($parameters);
 			if ($parsedParameters['actor']['id'] === $this->activityManager->getCurrentUserId()) {

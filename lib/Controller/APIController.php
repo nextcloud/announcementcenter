@@ -89,14 +89,6 @@ class APIController extends OCSController {
 	protected function renderAnnouncement(Announcement $announcement): array {
 		$displayName = $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
 
-		$mentions = [];
-		foreach ($this->manager->getMentionedUserIds($announcement) as $userId) {
-			$mentionDisplayName = $this->userManager->getDisplayName($userId);
-			if ($mentionDisplayName !== null) {
-				$mentions[] = ['id' => $userId, 'label' => $mentionDisplayName];
-			}
-		}
-
 		$result = [
 			'id' => $announcement->getId(),
 			'author_id' => $announcement->getUser(),
@@ -104,7 +96,7 @@ class APIController extends OCSController {
 			'time' => $announcement->getTime(),
 			'subject' => $announcement->getParsedSubject(),
 			'message' => $announcement->getMessage(),
-			'mentions' => $mentions,
+			'mentions' => $this->manager->getMentions($announcement),
 			'groups' => null,
 			'comments' => $announcement->getAllowComments() ? $this->manager->getNumberOfComments($announcement) : false,
 		];
