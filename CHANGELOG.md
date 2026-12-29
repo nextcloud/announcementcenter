@@ -13,6 +13,8 @@ All notable changes to this project will be documented in this file.
 - Require PHP 8.3+
 
 ### Fixed
+- Scroll to and highlight the announcement when opening a link to it
+  [#712](https://github.com/nextcloud/announcementcenter/issues/712)
 - Fix database error when selecting many groups for an announcement
   [#927](https://github.com/nextcloud/announcementcenter/issues/927)
 

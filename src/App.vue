@@ -12,6 +12,7 @@
 				<Announcement
 					v-for="announcement in announcements"
 					:key="announcement.id"
+					:class="{ 'announcement--active': announcement.id === activeId }"
 					:isAdmin="isAdmin"
 					:authorId="announcement.author_id"
 					:scheduleTime="announcement.schedule_time"
@@ -132,7 +133,14 @@ export default {
 
 		const activeId = loadState('announcementcenter', 'activeId', 0)
 		if (activeId !== 0) {
+			// ponytail: pages through the list until the linked announcement is found, fetch it by id if lists get huge
+			while (!this.$store.getters.announcement(activeId) && this.hasMore) {
+				await this.loadAnnouncements()
+			}
+
 			await this.onClickAnnouncement(activeId)
+			await this.$nextTick()
+			this.$el.querySelector('.announcement--active')?.scrollIntoView()
 		}
 	},
 
