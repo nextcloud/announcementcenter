@@ -49,6 +49,9 @@ class Manager {
 		'eyes' => '👀',
 	];
 
+	/** Levels an announcement can be highlighted with, neutral ones have none */
+	public const array LEVELS = ['info', 'success', 'warning', 'error'];
+
 	/** Maximum number of users returned for a reaction */
 	public const int MAX_REACTION_USERS = 50;
 
@@ -80,12 +83,13 @@ class Manager {
 	 * @param int $time
 	 * @param string[] $groups
 	 * @param bool $comments
+	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
 	 * @return Announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
 	 */
-	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true): Announcement {
+	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
 		$announcement = new Announcement();
-		$this->setContent($announcement, $subject, $message, $plainMessage, $groups);
+		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
 		$announcement->setUser($user);
 		$announcement->setTime($time);
 		$announcement->setAllowComments((int)$comments);
@@ -111,10 +115,11 @@ class Manager {
 	 *
 	 * @param string[] $groups
 	 * @param int $time Current time, used as publishing time when the schedule time is removed
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
+	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
 	 */
-	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false): Announcement {
-		$this->setContent($announcement, $subject, $message, $plainMessage, $groups);
+	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
+		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
 		$announcement->setAllowComments((int)$comments);
 		$announcement->setAllowReactions((int)$reactions);
 		$announcement->setDeleteTime($deleteTime);
@@ -152,9 +157,9 @@ class Manager {
 
 	/**
 	 * @param string[] $groups
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
 	 */
-	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups): void {
+	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, ?string $level): void {
 		$subject = trim($subject);
 		if (isset($subject[512])) {
 			throw new \InvalidArgumentException('Invalid subject', 1);
@@ -168,10 +173,15 @@ class Manager {
 			throw new \InvalidArgumentException('Too many groups', 3);
 		}
 
+		if ($level !== null && !in_array($level, self::LEVELS, true)) {
+			throw new \InvalidArgumentException('Invalid level', 4);
+		}
+
 		$announcement->setSubject($subject);
 		$announcement->setMessage(trim($message));
 		$announcement->setPlainMessage(trim($plainMessage));
 		$announcement->setGroupsEncode($groups);
+		$announcement->setLevel($level);
 	}
 
 	public function publishAnnouncement(Announcement $announcement) : void {

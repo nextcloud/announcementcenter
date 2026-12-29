@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - Edit announcements, including their groups after they were published
   [#654](https://github.com/nextcloud/announcementcenter/issues/654)
   [#104](https://github.com/nextcloud/announcementcenter/issues/104)
+- Highlight the subject of an announcement as info, success, warning or error
 
 ### Changed
 - Updated translations

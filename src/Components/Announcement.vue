@@ -11,11 +11,16 @@
 			@done="isEditing = false" />
 
 		<div v-if="!isEditing" class="announcement__header">
-			<h2
-				class="announcement__header__subject"
-				:title="subject">
-				{{ subject }}
-			</h2>
+			<component
+				:is="level ? 'NcNoteCard' : 'div'"
+				:type="level"
+				:class="{ announcement__header__level: level }">
+				<h2
+					class="announcement__header__subject"
+					:title="subject">
+					{{ subject }}
+				</h2>
+			</component>
 
 			<div class="announcement__header__details">
 				<div class="announcement__header__details__info">
@@ -166,6 +171,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import NcDateTime from '@nextcloud/vue/components/NcDateTime'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcUserBubble from '@nextcloud/vue/components/NcUserBubble'
@@ -199,6 +205,7 @@ export default {
 		NcButton,
 		NcChip,
 		NcDateTime,
+		NcNoteCard,
 		NcPopover,
 		NcRichText,
 		NcUserBubble,
@@ -233,6 +240,14 @@ export default {
 		subject: {
 			type: String,
 			required: true,
+		},
+
+		/**
+		 * Highlights the subject as info, success, warning or error
+		 */
+		level: {
+			type: String,
+			default: null,
 		},
 
 		message: {
@@ -503,6 +518,14 @@ export default {
 		}
 
 		&__header {
+			&__level {
+				margin-block: 0 12px;
+
+				.announcement__header__subject {
+					margin: 0;
+				}
+			}
+
 			&__details {
 				display: flex;
 

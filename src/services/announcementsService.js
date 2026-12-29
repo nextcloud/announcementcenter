@@ -63,9 +63,10 @@ async function searchGroups(search) {
  * @param {number} scheduleTime Time, when the announcement is scheduled
  * @param {number} deleteTime Time, when the announcement should be deleted
  * @param {boolean} reactions Are reactions allowed
+ * @param {string|null} level Highlight the subject as info, success, warning or error
  * @return {object} The axios response
  */
-async function postAnnouncement(subject, message, plainMessage, groups, activities, notifications, emails, comments, scheduleTime = null, deleteTime = null, reactions = true) {
+async function postAnnouncement(subject, message, plainMessage, groups, activities, notifications, emails, comments, scheduleTime = null, deleteTime = null, reactions = true, level = null) {
 	return axios.post(generateOcsUrl('apps/announcementcenter/api/v1/announcements'), {
 		subject,
 		message,
@@ -78,6 +79,7 @@ async function postAnnouncement(subject, message, plainMessage, groups, activiti
 		scheduleTime,
 		deleteTime,
 		reactions,
+		level,
 	})
 }
 

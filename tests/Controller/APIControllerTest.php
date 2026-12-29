@@ -242,6 +242,7 @@ class APIControllerTest extends TestCase {
 		$announcement->setUser('author');
 		$announcement->setSubject('subject');
 		$announcement->setMessage('message');
+		$announcement->setLevel('info');
 		$this->manager->method('getAnnouncements')
 			->willReturn([$announcement]);
 		$this->manager->method('canManage')
@@ -255,6 +256,7 @@ class APIControllerTest extends TestCase {
 		self::assertSame($canManage ? [['id' => 'everyone', 'name' => 'everyone']] : null, $data['groups']);
 		self::assertSame($canManage, array_key_exists('notifications', $data));
 		self::assertSame($canManage, array_key_exists('schedule_time', $data));
+		self::assertSame('info', $data['level']);
 	}
 
 	public function testRemoveNotificationsInvisibleAnnouncement(): void {
@@ -412,14 +414,14 @@ class APIControllerTest extends TestCase {
 		$isCalled = $isAdmin && $visible && $canManage && $canAnnounceTo;
 		$update = $this->manager->expects($isCalled ? self::once() : self::never())
 			->method('update')
-			->with($announcement, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, 5, 2000, 3000, 4000, true);
+			->with($announcement, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, 5, 2000, 3000, 4000, true, 'warning');
 		if ($exception) {
 			$update->willThrowException($exception);
 		} else {
 			$update->willReturn($announcement);
 		}
 
-		$response = $this->getController()->update(7, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true);
+		$response = $this->getController()->update(7, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true, 'warning');
 
 		self::assertSame($statusCode, $response->getStatus());
 		if ($statusCode !== Http::STATUS_OK) {
@@ -437,6 +439,7 @@ class APIControllerTest extends TestCase {
 			['', 2, ['error' => 'The subject is too long or empty']],
 			[str_repeat('a', 513), 1, ['error' => 'The subject is too long or empty']],
 			['subject', 3, ['error' => 'Too many groups selected']],
+			['subject', 4, ['error' => 'The level is invalid']],
 		];
 	}
 

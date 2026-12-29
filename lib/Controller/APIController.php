@@ -57,10 +57,11 @@ class APIController extends OCSController {
 
 	/**
 	 * @param list<string> $groups
+	 * @param ?string $level One of {@see Manager::LEVELS}, null for a neutral announcement
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements')]
-	public function add(string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true): DataResponse {
+	public function add(string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return new DataResponse(
 				['message' => 'Logged in user must be an admin'],
@@ -78,10 +79,10 @@ class APIController extends OCSController {
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
 		try {
-			$announcement = $this->manager->announce($subject, $message, $plainMessage, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, $reactions);
+			$announcement = $this->manager->announce($subject, $message, $plainMessage, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, $reactions, $level);
 		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
-				['error' => $e->getCode() === 3 ? $this->l->t('Too many groups selected') : $this->l->t('The subject is too long or empty')],
+				['error' => $this->getErrorMessage($e)],
 				Http::STATUS_BAD_REQUEST
 			);
 		}
@@ -98,10 +99,11 @@ class APIController extends OCSController {
 	/**
 	 * @param list<string> $groups
 	 * @param bool $notify Notify the users again, with the notification types the announcement was published with
+	 * @param ?string $level One of {@see Manager::LEVELS}, null for a neutral announcement
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/announcements/{id}')]
-	public function update(int $id, string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false): DataResponse {
+	public function update(int $id, string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return new DataResponse(
 				['message' => 'Logged in user must be an admin'],
@@ -126,10 +128,10 @@ class APIController extends OCSController {
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
 		try {
-			$announcement = $this->manager->update($announcement, $subject, $message, $plainMessage, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify);
+			$announcement = $this->manager->update($announcement, $subject, $message, $plainMessage, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify, $level);
 		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
-				['error' => $e->getCode() === 3 ? $this->l->t('Too many groups selected') : $this->l->t('The subject is too long or empty')],
+				['error' => $this->getErrorMessage($e)],
 				Http::STATUS_BAD_REQUEST
 			);
 		}
@@ -143,6 +145,14 @@ class APIController extends OCSController {
 		return new DataResponse($this->renderAnnouncement($announcement));
 	}
 
+	protected function getErrorMessage(InvalidArgumentException $e): string {
+		return match ($e->getCode()) {
+			3 => $this->l->t('Too many groups selected'),
+			4 => $this->l->t('The level is invalid'),
+			default => $this->l->t('The subject is too long or empty'),
+		};
+	}
+
 	protected function renderAnnouncement(Announcement $announcement): array {
 		$displayName = $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
 
@@ -152,6 +162,7 @@ class APIController extends OCSController {
 			'author' => $displayName,
 			'time' => $announcement->getTime(),
 			'subject' => $announcement->getParsedSubject(),
+			'level' => $announcement->getLevel(),
 			'message' => $announcement->getMessage(),
 			'mentions' => $this->manager->getMentions($announcement),
 			'groups' => null,
