@@ -21,11 +21,23 @@
 			:userData
 			:placeholder="t('announcementcenter', 'Write announcement text, Markdown can be used …')" />
 
-		<div class="announcement__form__buttons">
-			<span v-if="groupRequired && !groups.length" class="announcement__form__hint">
-				{{ t('announcementcenter', 'Select at least one group in the options to announce') }}
-			</span>
+		<NcSelect
+			v-model="groups"
+			class="announcement__form__groups"
+			:class="{ 'announcement__form__groups--error': subject && groupRequired && !groups.length }"
+			:options="groupOptions"
+			multiple
+			:required="groupRequired"
+			:inputLabel="t('announcementcenter', 'Visibility')"
+			:placeholder="groupRequired ? t('announcementcenter', 'Select groups') : t('announcementcenter', 'Everyone')"
+			@search="onSearchChanged" />
+		<p class="announcement__form__hint">
+			{{ groupRequired
+				? t('announcementcenter', 'These groups will be able to see the announcement. At least one group has to be selected.')
+				: t('announcementcenter', 'These groups will be able to see the announcement. If no group is selected, all users can see it.') }}
+		</p>
 
+		<div class="announcement__form__buttons">
 			<NcButton v-if="announcement" @click="$emit('done')">
 				{{ t('announcementcenter', 'Cancel') }}
 			</NcButton>
@@ -66,22 +78,6 @@
 					<template #icon>
 						<IconAlertCircleOutline :size="20" />
 					</template>
-				</NcActionInput>
-				<NcActionSeparator />
-				<NcActionInput
-					v-model="groups"
-					icon="icon-group"
-					type="multiselect"
-					:options="groupOptions"
-					trackBy="id"
-					:multiple="true"
-					:inputLabel="t('announcementcenter', 'Visibility')"
-					:placeholder="groupRequired ? t('announcementcenter', 'Select groups') : t('announcementcenter', 'Everyone')"
-					:title="groupRequired
-						? t('announcementcenter', 'These groups will be able to see the announcement. At least one group has to be selected.')
-						: t('announcementcenter', 'These groups will be able to see the announcement. If no group is selected, all users can see it.')"
-					@search="onSearchChanged">
-					{{ groupRequired ? t('announcementcenter', 'Select groups') : t('announcementcenter', 'Everyone') }}
 				</NcActionInput>
 				<NcActionSeparator />
 				<NcActionInput
@@ -127,6 +123,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcRichContenteditable from '@nextcloud/vue/components/NcRichContenteditable'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import IconAlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import IconClockEnd from 'vue-material-design-icons/ClockEnd.vue'
 import IconClockStart from 'vue-material-design-icons/ClockStart.vue'
@@ -151,6 +148,7 @@ export default {
 		NcActionSeparator,
 		NcButton,
 		NcRichContenteditable,
+		NcSelect,
 	},
 
 	props: {
@@ -383,14 +381,17 @@ export default {
 		}
 	}
 
-	&__hint {
-		align-self: center;
-		margin-inline-end: 10px;
-		color: var(--color-text-maxcontrast);
+	&__groups {
+		width: 100%;
+		margin-top: calc(2 * var(--default-grid-baseline));
+
+		&--error :deep(.vs__dropdown-toggle) {
+			--vs-border-color: var(--color-border-error, var(--color-error));
+		}
 	}
 
-	&__timepicker {
-		width: 100%;
+	&__hint {
+		color: var(--color-text-maxcontrast);
 	}
 }
 </style>
