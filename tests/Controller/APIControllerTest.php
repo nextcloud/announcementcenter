@@ -369,6 +369,69 @@ class APIControllerTest extends TestCase {
 		$this->assertOperation(Operation::AnnouncementCreated, $this->auditEvents[0]);
 	}
 
+	public static function dataUpdate(): array {
+		return [
+			'updated' => [true, true, true, true, null, Http::STATUS_OK],
+			'no poster' => [false, true, true, true, null, Http::STATUS_FORBIDDEN],
+			'invisible announcement' => [true, false, true, true, null, Http::STATUS_NOT_FOUND],
+			'not manageable' => [true, true, false, true, null, Http::STATUS_FORBIDDEN],
+			'foreign group' => [true, true, true, false, null, Http::STATUS_FORBIDDEN],
+			'invalid subject' => [true, true, true, true, new \InvalidArgumentException('', 2), Http::STATUS_BAD_REQUEST],
+		];
+	}
+
+	#[DataProvider('dataUpdate')]
+	public function testUpdate(bool $isAdmin, bool $visible, bool $canManage, bool $canAnnounceTo, ?\Exception $exception, int $statusCode): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setSubject('subject');
+		$announcement->setMessage('message');
+
+		$this->manager->method('checkIsAdmin')
+			->willReturn($isAdmin);
+		if ($visible) {
+			$this->manager->method('getAnnouncement')
+				->with(7)
+				->willReturn($announcement);
+		} else {
+			$this->manager->method('getAnnouncement')
+				->willThrowException(new AnnouncementDoesNotExistException());
+		}
+		$this->manager->method('canManage')
+			->willReturn($canManage);
+		$this->manager->method('canAnnounceTo')
+			->with(['gid1', 'gid2'])
+			->willReturn($canAnnounceTo);
+		$this->notificationType->method('setNotificationTypes')
+			->with(true, false, true)
+			->willReturn(5);
+		$this->timeFactory->method('getTime')
+			->willReturn(2000);
+
+		$isCalled = $isAdmin && $visible && $canManage && $canAnnounceTo;
+		$update = $this->manager->expects($isCalled ? self::once() : self::never())
+			->method('update')
+			->with($announcement, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, 5, 2000, 3000, 4000, true);
+		if ($exception) {
+			$update->willThrowException($exception);
+		} else {
+			$update->willReturn($announcement);
+		}
+
+		$response = $this->getController()->update(7, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true);
+
+		self::assertSame($statusCode, $response->getStatus());
+		if ($statusCode !== Http::STATUS_OK) {
+			self::assertSame([], $this->auditEvents);
+			return;
+		}
+		self::assertSame(7, $response->getData()['id']);
+		self::assertCount(1, $this->auditEvents);
+		self::assertSame(['announcementId' => 7, 'groups' => 'gid1, gid2'], $this->auditEvents[0]->getParameters());
+		$this->assertOperation(Operation::AnnouncementUpdated, $this->auditEvents[0]);
+	}
+
 	public static function dataAddThrows(): array {
 		return [
 			['', 2, ['error' => 'The subject is too long or empty']],

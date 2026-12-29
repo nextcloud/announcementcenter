@@ -227,6 +227,114 @@ class ManagerTest extends TestCase {
 		$this->manager->announce('foo', 'bar', 'baz', 'admin', 0, [], false, 0);
 	}
 
+	protected function getAnnouncementToUpdate(?int $scheduleTime): Announcement {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setTime(1000);
+		$announcement->setNotTypes(7);
+		$announcement->setScheduleTime($scheduleTime);
+		$this->groupManager->method('groupExists')
+			->willReturn(true);
+		return $announcement;
+	}
+
+	public static function dataUpdatePublished(): array {
+		$job = ['id' => 7, 'activities' => false, 'notifications' => false, 'emails' => false];
+		return [
+			'content only' => [['gid1'], ['gid1'], false, null],
+			'group removed' => [['gid1', 'gid2'], ['gid1'], false, null],
+			'group added' => [['gid1'], ['gid1', 'gid2'], false, [...$job, 'groups' => ['gid2'], 'excludeGroups' => ['gid1']]],
+			'changed to everyone' => [['gid1'], [], false, [...$job, 'groups' => ['everyone'], 'excludeGroups' => ['gid1']]],
+			'everyone was notified before' => [['everyone'], ['gid1'], false, null],
+			'notify again' => [['gid1'], ['gid1', 'gid2'], true, $job],
+		];
+	}
+
+	#[DataProvider('dataUpdatePublished')]
+	public function testUpdatePublished(array $previousGroups, array $groups, bool $notify, ?array $expectedJob): void {
+		$announcement = $this->getAnnouncementToUpdate(null);
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn($previousGroups);
+		$this->groupMapper->expects(self::once())
+			->method('deleteGroupsForAnnouncement');
+		$this->groupMapper->expects(self::exactly(max(1, count($groups))))
+			->method('insert');
+		$this->announcementMapper->expects(self::once())
+			->method('update')
+			->with($announcement);
+		$this->notificationManager->expects($notify ? self::once() : self::never())
+			->method('markProcessed');
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
+
+		$jobs = [];
+		$this->jobList->method('add')
+			->willReturnCallback(static function (string $class, array $arguments) use (&$jobs): void {
+				$jobs[] = $arguments;
+			});
+
+		// Published announcements keep their notification options, schedule and publishing time
+		$this->manager->update($announcement, ' new subject ', 'new message', 'new plain', $groups, true, false, 0, 2000, 3000, 4000, $notify);
+
+		self::assertSame($expectedJob === null ? [] : [$expectedJob], $jobs);
+		self::assertSame('new subject', $announcement->getSubject());
+		self::assertSame('new message', $announcement->getMessage());
+		self::assertSame('new plain', $announcement->getPlainMessage());
+		self::assertSame($groups, $announcement->getGroupsDecode());
+		self::assertSame(1, $announcement->getAllowComments());
+		self::assertSame(0, $announcement->getAllowReactions());
+		self::assertSame(4000, $announcement->getDeleteTime());
+		self::assertSame(7, $announcement->getNotTypes());
+		self::assertNull($announcement->getScheduleTime());
+		self::assertSame(1000, $announcement->getTime());
+		self::assertSame('author', $announcement->getUser());
+	}
+
+	public function testUpdateScheduled(): void {
+		$announcement = $this->getAnnouncementToUpdate(1500);
+		$this->groupMapper->expects(self::never())
+			->method('insert');
+		$this->jobList->expects(self::never())
+			->method('add');
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
+		$this->announcementMapper->expects(self::once())
+			->method('update')
+			->with($announcement);
+
+		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 2, 2000, 3000, null, true);
+
+		self::assertSame(3000, $announcement->getScheduleTime());
+		self::assertSame(2, $announcement->getNotTypes());
+		self::assertSame(1000, $announcement->getTime());
+	}
+
+	public function testUpdateScheduledPublishesWithoutScheduleTime(): void {
+		$announcement = $this->getAnnouncementToUpdate(1500);
+		$this->groupMapper->expects(self::once())
+			->method('insert');
+		$this->jobList->expects(self::once())
+			->method('add')
+			->with(NotificationQueueJob::class, ['id' => 7, 'activities' => false, 'notifications' => false, 'emails' => false]);
+		$this->eventDispatcher->expects(self::once())
+			->method('dispatchTyped');
+
+		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 2, 2000);
+
+		self::assertNull($announcement->getScheduleTime());
+		self::assertSame(2000, $announcement->getTime());
+	}
+
+	public function testUpdateInvalidSubject(): void {
+		$this->announcementMapper->expects(self::never())
+			->method('update');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(2);
+		$this->manager->update($this->getAnnouncementToUpdate(null), ' ', '', '', [], true, true, 0, 2000);
+	}
+
 	public function testGetAnnouncementNotExist(): void {
 		$this->announcementMapper->expects(self::once())
 			->method('getById')

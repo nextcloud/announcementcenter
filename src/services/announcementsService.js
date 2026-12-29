@@ -82,6 +82,17 @@ async function postAnnouncement(subject, message, plainMessage, groups, activiti
 }
 
 /**
+ * Update an announcement
+ *
+ * @param {number} id The announcement id to update
+ * @param {object} data Same fields as for posting an announcement, and "notify" to notify the users again
+ * @return {object} The axios response
+ */
+async function updateAnnouncement(id, data) {
+	return axios.put(generateOcsUrl('apps/announcementcenter/api/v1/announcements/{id}', { id }), data)
+}
+
+/**
  * Delete an announcement
  *
  * @param {number} id The announcement id to delete
@@ -148,4 +159,5 @@ export {
 	removeNotifications,
 	searchGroups,
 	searchUsers,
+	updateAnnouncement,
 }

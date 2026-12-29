@@ -13,6 +13,9 @@ All notable changes to this project will be documented in this file.
   [#474](https://github.com/nextcloud/announcementcenter/issues/474)
 - Option to limit posting to the groups the author is a member of
   [#371](https://github.com/nextcloud/announcementcenter/issues/371)
+- Edit announcements, including their groups after they were published
+  [#654](https://github.com/nextcloud/announcementcenter/issues/654)
+  [#104](https://github.com/nextcloud/announcementcenter/issues/104)
 
 ### Changed
 - Updated translations

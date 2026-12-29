@@ -338,6 +338,65 @@ class NotificationQueueJobTest extends TestCase {
 		self::invokePrivate($job, 'createPublicity', [$announcement, $publicity, $email]);
 	}
 
+	public static function dataCreatePublicityAddedGroups(): array {
+		return [
+			'added group' => [['new']],
+			'changed to everyone' => [['everyone']],
+		];
+	}
+
+	#[DataProvider('dataCreatePublicityAddedGroups')]
+	public function testCreatePublicityAddedGroups(array $groups): void {
+		$users = [
+			$this->getUserMock('u1', 'User One'),
+			$this->getUserMock('u2', 'User Two'),
+			$this->getUserMock('u3', 'User Three'),
+		];
+		$this->groupManager->method('get')
+			->willReturnMap([
+				['old', $this->getGroupMock([$users[0], $users[1]])],
+				['new', $this->getGroupMock([$users[1], $users[2]])],
+			]);
+		$this->userManager->method('callForSeenUsers')
+			->willReturnCallback(static function (\Closure $callback) use ($users): void {
+				array_map($callback, $users);
+			});
+		$this->time->method('getDateTime')
+			->willReturn(new \DateTime());
+		$this->manager->expects(self::never())
+			->method('getGroups');
+
+		$notification = $this->createMock(INotification::class);
+		$notification->method(self::anything())->willReturnSelf();
+		$notification->expects(self::once())
+			->method('setUser')
+			->with('u3')
+			->willReturnSelf();
+		$this->notificationManager->method('createNotification')
+			->willReturn($notification);
+		$this->notificationManager->expects(self::once())
+			->method('notify');
+		$this->activityManager->expects(self::once())
+			->method('publish');
+
+		$announcement = Announcement::fromParams([
+			'id' => 10,
+			'user' => 'author',
+			'time' => 1337,
+			'subject' => 'subject',
+			'message' => 'message',
+			'plainMessage' => 'message',
+		]);
+
+		self::invokePrivate($this->getJob(), 'createPublicity', [$announcement, [
+			'activities' => true,
+			'notifications' => true,
+			'emails' => false,
+			'groups' => $groups,
+			'excludeGroups' => ['old'],
+		]]);
+	}
+
 	public function testSetMailBodyGroupsLinesIntoParagraphs(): void {
 		$calls = [];
 		$template = $this->createMock(IEMailTemplate::class);
