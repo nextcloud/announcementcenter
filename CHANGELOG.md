@@ -21,6 +21,8 @@ All notable changes to this project will be documented in this file.
   [#712](https://github.com/nextcloud/announcementcenter/issues/712)
 - Fix database error when selecting many groups for an announcement
   [#927](https://github.com/nextcloud/announcementcenter/issues/927)
+- Hide the activity and notification options when the respective app is disabled
+  [#695](https://github.com/nextcloud/announcementcenter/issues/695)
 
 ## 7.5.2 – 2026-12-04
 ### Changed

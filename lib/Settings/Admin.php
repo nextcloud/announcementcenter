@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Settings;
 
+use OCP\App\IAppManager;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
@@ -18,6 +19,7 @@ class Admin implements ISettings {
 	public function __construct(
 		protected IAppConfig $appConfig,
 		protected IInitialState $initialState,
+		protected IAppManager $appManager,
 	) {
 	}
 
@@ -27,6 +29,8 @@ class Admin implements ISettings {
 	#[\Override]
 	public function getForm(): TemplateResponse {
 		$this->initialState->provideInitialState('admin_groups', $this->appConfig->getAppValueArray('admin_groups', ['admin']));
+		$this->initialState->provideInitialState('activity_enabled', $this->appManager->isEnabledForUser('activity'));
+		$this->initialState->provideInitialState('notifications_enabled', $this->appManager->isEnabledForUser('notifications'));
 		$this->initialState->provideInitialState('create_activities', $this->appConfig->getAppValueBool('create_activities', true));
 		$this->initialState->provideInitialState('create_notifications', $this->appConfig->getAppValueBool('create_notifications', true));
 		$this->initialState->provideInitialState('send_emails', $this->appConfig->getAppValueBool('send_emails', true));
