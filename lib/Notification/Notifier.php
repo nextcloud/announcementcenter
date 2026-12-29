@@ -87,7 +87,11 @@ class Notifier implements INotifier {
 		]);
 
 		if ($announcement->getMessage() !== '') {
-			$notification->setParsedMessage($announcement->getMessage());
+			$notification->setParsedMessage($this->manager->replaceMentions($announcement, $announcement->getMessage()));
+			$richMessage = $this->manager->getRichMessage($announcement);
+			if ($richMessage !== null) {
+				$notification->setRichMessage($richMessage['message'], $richMessage['parameters']);
+			}
 		}
 		$notification->setRichSubject(
 			$l->t('{user} announced {announcement}'),

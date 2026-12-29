@@ -18,6 +18,7 @@ use OCA\AnnouncementCenter\NotificationQueueJob;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\BackgroundJob\IJobList;
+use OCP\Comments\IComment;
 use OCP\Comments\ICommentsManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICache;
@@ -25,6 +26,7 @@ use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
@@ -36,6 +38,7 @@ class ManagerTest extends TestCase {
 	protected AnnouncementMapper&MockObject $announcementMapper;
 	protected GroupMapper&MockObject $groupMapper;
 	protected IGroupManager&MockObject $groupManager;
+	protected IUserManager&MockObject $userManager;
 	protected INotificationManager&MockObject $notificationManager;
 	protected ICommentsManager&MockObject $commentsManager;
 	protected IJobList&MockObject $jobList;
@@ -52,6 +55,7 @@ class ManagerTest extends TestCase {
 		$this->announcementMapper = $this->createMock(AnnouncementMapper::class);
 		$this->groupMapper = $this->createMock(GroupMapper::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
+		$this->userManager = $this->createMock(IUserManager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->commentsManager = $this->createMock(ICommentsManager::class);
 		$this->jobList = $this->createMock(IJobList::class);
@@ -68,6 +72,7 @@ class ManagerTest extends TestCase {
 			$this->announcementMapper,
 			$this->groupMapper,
 			$this->groupManager,
+			$this->userManager,
 			$this->notificationManager,
 			$this->commentsManager,
 			$this->jobList,
@@ -81,6 +86,96 @@ class ManagerTest extends TestCase {
 		$query = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
 		$query->delete('announcements')->executeStatement();
 		$query->delete('announcements_map')->executeStatement();
+	}
+
+	protected function mockMentions(Announcement $announcement): void {
+		$comment = $this->createMock(IComment::class);
+		$comment->method('setMessage')
+			->with($announcement->getMessage(), 0)
+			->willReturnSelf();
+		$comment->method('getMentions')->willReturn([
+			['type' => 'user', 'id' => 'user with space'],
+			['type' => 'group', 'id' => 'staff'],
+			['type' => 'user', 'id' => 'deleted'],
+			['type' => 'user', 'id' => 'alice'],
+		]);
+		$this->commentsManager->method('create')
+			->with('users', 'author', 'announcement', '7')
+			->willReturn($comment);
+		$this->userManager->method('getDisplayName')->willReturnMap([
+			['user with space', 'Spacey'],
+			['deleted', null],
+			['alice', 'Alice A.'],
+		]);
+	}
+
+	public function testGetMentions(): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setMessage(str_repeat('a', 2000) . ' @alice');
+		$this->mockMentions($announcement);
+
+		self::assertSame([
+			['id' => 'user with space', 'label' => 'Spacey'],
+			['id' => 'alice', 'label' => 'Alice A.'],
+		], $this->manager->getMentions($announcement));
+	}
+
+	public static function dataReplaceMentions(): array {
+		return [
+			'bare and quoted' => ['Hi @alice and @"user with space"!', 'Hi @Alice A. and @Spacey!'],
+			'unknown user stays' => ['Hi @deleted and @bob', 'Hi @deleted and @bob'],
+			'longer id is not a mention of alice' => ['@alice2 @alice.example', '@alice2 @alice.example'],
+			'email address stays' => ['mail bob@alice now', 'mail bob@alice now'],
+			'inline code stays' => ['`@alice` @alice', '`@alice` @Alice A.'],
+			'fenced code stays' => ["@alice\n```\n@alice\n```\n~~~\n@alice\n~~~\n@alice", "@Alice A.\n```\n@alice\n```\n~~~\n@alice\n~~~\n@Alice A."],
+			'unclosed fence stays' => ["@alice\n```\n@alice", "@Alice A.\n```\n@alice"],
+		];
+	}
+
+	#[DataProvider('dataReplaceMentions')]
+	public function testReplaceMentions(string $message, string $expected): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setMessage($message);
+		$this->mockMentions($announcement);
+
+		self::assertSame($expected, $this->manager->replaceMentions($announcement, $message));
+	}
+
+	public static function dataGetRichMessage(): array {
+		$alice = ['type' => 'user', 'id' => 'alice', 'name' => 'Alice A.'];
+		$spacey = ['type' => 'user', 'id' => 'user with space', 'name' => 'Spacey'];
+		return [
+			'mentions become parameters' => [
+				'Hi @alice, @"user with space" and @alice',
+				['message' => 'Hi {mention-user1}, {mention-user2} and {mention-user1}', 'parameters' => ['mention-user1' => $alice, 'mention-user2' => $spacey]],
+			],
+			'code stays' => [
+				'`@alice` @alice',
+				['message' => '`@alice` {mention-user1}', 'parameters' => ['mention-user1' => $alice]],
+			],
+			'no mention of an existing user' => ['Hi @deleted and @bob', null],
+			'other placeholder' => ['Hi @alice, use {name} here', null],
+			'other placeholder in code' => ['Hi @alice, use `{mention-user1}` here', null],
+			'braces that are no placeholder' => [
+				'@alice { a } {1} {"a":1}',
+				['message' => '{mention-user1} { a } {1} {"a":1}', 'parameters' => ['mention-user1' => $alice]],
+			],
+		];
+	}
+
+	#[DataProvider('dataGetRichMessage')]
+	public function testGetRichMessage(string $message, ?array $expected): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser('author');
+		$announcement->setMessage($message);
+		$this->mockMentions($announcement);
+
+		self::assertSame($expected, $this->manager->getRichMessage($announcement));
 	}
 
 	public function testGetUnreadCountCachesNotificationCount(): void {

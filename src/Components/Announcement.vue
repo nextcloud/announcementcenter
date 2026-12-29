@@ -78,8 +78,8 @@
 			class="announcement__message"
 			@click="onClickFoldedMessage">
 			<NcRichText
-				:text="message"
-				:arguments="{}"
+				:text="richContent.message"
+				:arguments="richContent.mentions"
 				:autolink="true"
 				:useMarkdown="true"
 				:class="{'announcement__message--folded': isMessageFolded}" />
@@ -100,6 +100,7 @@
 </template>
 
 <script>
+import { getCurrentUser } from '@nextcloud/auth'
 import {
 	showError,
 } from '@nextcloud/dialogs'
@@ -172,6 +173,11 @@ export default {
 			required: true,
 		},
 
+		mentions: {
+			type: Array,
+			default: () => [],
+		},
+
 		groups: {
 			type: Array,
 			default: null,
@@ -207,6 +213,30 @@ export default {
 	},
 
 	computed: {
+		richContent() {
+			const mentions = {}
+			// Odd parts are fenced code blocks and inline code, where mentions stay as text
+			const parts = this.message.split(/(^```.*?(?:^```|(?![\s\S]))|^~~~.*?(?:^~~~|(?![\s\S]))|`[^`\n]*`)/ms)
+
+			// The API sorts the mentions longest first, so "@al" never replaces a part of "@alice"
+			this.mentions.forEach(({ id, label }, index) => {
+				const key = `mention-${index}`
+				for (let i = 0; i < parts.length; i += 2) {
+					parts[i] = parts[i].replaceAll(`@"${id}"`, `{${key}}`).replaceAll(`@${id}`, `{${key}}`)
+				}
+				mentions[key] = {
+					component: NcUserBubble,
+					props: {
+						user: id,
+						displayName: label,
+						primary: getCurrentUser()?.uid === id,
+					},
+				}
+			})
+
+			return { mentions, message: parts.join('') }
+		},
+
 		boundariesElement() {
 			return document.querySelector(this.$el)
 		},

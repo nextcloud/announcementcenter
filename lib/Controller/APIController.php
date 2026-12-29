@@ -96,6 +96,7 @@ class APIController extends OCSController {
 			'time' => $announcement->getTime(),
 			'subject' => $announcement->getParsedSubject(),
 			'message' => $announcement->getMessage(),
+			'mentions' => $this->manager->getMentions($announcement),
 			'groups' => null,
 			'comments' => $announcement->getAllowComments() ? $this->manager->getNumberOfComments($announcement) : false,
 		];

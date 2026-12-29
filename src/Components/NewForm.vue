@@ -17,6 +17,8 @@
 		<NcRichContenteditable
 			v-model="message"
 			multiline
+			:autoComplete
+			:userData
 			:placeholder="t('announcementcenter', 'Write announcement text, Markdown can be used …')" />
 
 		<div class="announcement__form__buttons">
@@ -104,6 +106,7 @@ import IconClockStart from 'vue-material-design-icons/ClockStart.vue'
 import {
 	postAnnouncement,
 	searchGroups,
+	searchUsers,
 } from '../services/announcementsService.js'
 
 export default {
@@ -124,6 +127,7 @@ export default {
 		return {
 			subject: '',
 			message: '',
+			userData: {},
 			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
 			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
 			createActivities: loadState('announcementcenter', 'createActivities'),
@@ -188,6 +192,14 @@ export default {
 		async searchGroups(search) {
 			const response = await searchGroups(search)
 			this.groupOptions = response.data.ocs.data
+		},
+
+		async autoComplete(search, callback) {
+			const response = await searchUsers(search)
+			response.data.ocs.data.forEach((user) => {
+				this.userData[user.id] = user
+			})
+			callback(Object.values(this.userData))
 		},
 
 		async onAnnounce() {

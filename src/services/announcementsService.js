@@ -21,6 +21,21 @@ async function getAnnouncements(offset) {
 }
 
 /**
+ * Get the users that can be mentioned in an announcement
+ *
+ * @param {string} search Search term to autocomplete a user
+ * @return {object} The axios response
+ */
+async function searchUsers(search) {
+	return axios.get(generateOcsUrl('core/autocomplete/get'), {
+		params: {
+			search,
+			itemType: 'announcement',
+		},
+	})
+}
+
+/**
  * Get the groups for posting an announcement
  *
  * @param {string} [search] Search term to autocomplete a group
@@ -90,4 +105,5 @@ export {
 	postAnnouncement,
 	removeNotifications,
 	searchGroups,
+	searchUsers,
 }

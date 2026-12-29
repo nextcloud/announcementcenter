@@ -58,6 +58,7 @@ class NotificationQueueJobTest extends TestCase {
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->manager = $this->createMock(Manager::class);
+		$this->manager->method('replaceMentions')->willReturnArgument(1);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->emailValidator = $this->createMock(IEmailValidator::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);

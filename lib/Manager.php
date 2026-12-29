@@ -26,8 +26,10 @@ use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IGroupManager;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Notification\IManager as INotificationManager;
+use OCP\RichObjectStrings\IValidator;
 
 class Manager {
 	/** Maximum length of the JSON encoded list of group ids of an announcement */
@@ -39,6 +41,7 @@ class Manager {
 		protected AnnouncementMapper $announcementMapper,
 		protected GroupMapper $groupMapper,
 		protected IGroupManager $groupManager,
+		protected IUserManager $userManager,
 		protected INotificationManager $notificationManager,
 		protected ICommentsManager $commentsManager,
 		protected IJobList $jobList,
@@ -254,6 +257,81 @@ class Manager {
 			$this->unreadCache->set($userId, $count, 300);
 		}
 		return (int)$count;
+	}
+
+	/**
+	 * @return list<array{id: string, label: string}> Existing users mentioned in the message, longest id first
+	 */
+	public function getMentions(Announcement $announcement): array {
+		$comment = $this->commentsManager->create('users', $announcement->getUser(), 'announcement', (string)$announcement->getId());
+		$comment->setMessage($announcement->getMessage(), 0);
+
+		$mentions = [];
+		foreach ($comment->getMentions() as $mention) {
+			if ($mention['type'] !== 'user') {
+				continue;
+			}
+			$displayName = $this->userManager->getDisplayName($mention['id']);
+			if ($displayName !== null) {
+				$mentions[] = ['id' => $mention['id'], 'label' => $displayName];
+			}
+		}
+		return $mentions;
+	}
+
+	/**
+	 * Replace the user ids of the announcement's mentions with display names,
+	 * for clients that can not render mentions themselves
+	 *
+	 * @param string $message The message or plain message of the announcement
+	 */
+	public function replaceMentions(Announcement $announcement, string $message): string {
+		return $this->replaceMentionsOutsideCode($announcement, $message, static fn (string $id, string $label): string => '@' . $label);
+	}
+
+	/**
+	 * Null when the message has no mentions, or contains other placeholders
+	 * which would make the rich message invalid
+	 *
+	 * @return array{message: string, parameters: array<string, array{type: string, id: string, name: string}>}|null
+	 */
+	public function getRichMessage(Announcement $announcement): ?array {
+		$message = $announcement->getMessage();
+		if (preg_match('/\{' . IValidator::PLACEHOLDER_REGEX . '\}/', $message)) {
+			return null;
+		}
+
+		$parameters = [];
+		$keys = [];
+		$message = $this->replaceMentionsOutsideCode($announcement, $message, static function (string $id, string $label) use (&$parameters, &$keys): string {
+			$keys[$id] ??= 'mention-user' . (count($keys) + 1);
+			$parameters[$keys[$id]] = ['type' => 'user', 'id' => $id, 'name' => $label];
+			return '{' . $keys[$id] . '}';
+		});
+
+		return $parameters === [] ? null : ['message' => $message, 'parameters' => $parameters];
+	}
+
+	/**
+	 * @param callable(string $id, string $label): string $replace
+	 */
+	protected function replaceMentionsOutsideCode(Announcement $announcement, string $message, callable $replace): string {
+		$labels = array_column($this->getMentions($announcement), 'label', 'id');
+		if ($labels === []) {
+			return $message;
+		}
+
+		// Odd parts are fenced code blocks and inline code, where mentions stay as text
+		$parts = preg_split('/(^```.*?(?:^```|\z)|^~~~.*?(?:^~~~|\z)|`[^`\n]*`)/sm', $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
+		foreach ($parts as $i => $part) {
+			if ($i % 2 === 0) {
+				$parts[$i] = (string)preg_replace_callback('/\B@("[^"]+"|[a-z0-9_\-@.\']+)/i', static function (array $match) use ($labels, $replace): string {
+					$id = trim($match[1], '"');
+					return isset($labels[$id]) ? $replace($id, $labels[$id]) : $match[0];
+				}, $part);
+			}
+		}
+		return implode('', $parts);
 	}
 
 	public function getNumberOfComments(Announcement $announcement): int {
