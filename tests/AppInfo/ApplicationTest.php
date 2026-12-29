@@ -20,7 +20,6 @@ use OCA\AnnouncementCenter\Model\Group;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Notification\Notifier;
 use OCA\AnnouncementCenter\NotificationQueueJob;
-use OCA\AnnouncementCenter\Settings\Admin;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\Activity\IProvider;
 use OCP\Activity\ISetting;
@@ -31,7 +30,6 @@ use OCP\AppFramework\Db\QBMapper;
 use OCP\BackgroundJob\IJob;
 use OCP\Migration\IRepairStep;
 use OCP\Notification\INotifier;
-use OCP\Settings\ISettings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 
@@ -59,7 +57,6 @@ class ApplicationTest extends TestCase {
 			[PageController::class, Controller::class],
 			[AnnouncementsGroupsLinks::class, IRepairStep::class],
 			[Notifier::class, INotifier::class],
-			[Admin::class, ISettings::class],
 			[NotificationQueueJob::class, IJob::class],
 			[Manager::class, Manager::class],
 			[Announcement::class, Entity::class],

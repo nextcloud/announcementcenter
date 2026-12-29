@@ -103,6 +103,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcRichContenteditable from '@nextcloud/vue/components/NcRichContenteditable'
 import IconClockEnd from 'vue-material-design-icons/ClockEnd.vue'
 import IconClockStart from 'vue-material-design-icons/ClockStart.vue'
+import defaults from '../defaults.js'
 import {
 	postAnnouncement,
 	searchGroups,
@@ -130,10 +131,8 @@ export default {
 			userData: {},
 			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
 			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
-			createActivities: loadState('announcementcenter', 'createActivities'),
-			createNotifications: loadState('announcementcenter', 'createNotifications'),
-			sendEmails: loadState('announcementcenter', 'sendEmails'),
-			allowComments: loadState('announcementcenter', 'allowComments'),
+			defaults,
+			...defaults,
 			groups: [],
 			groupOptions: [],
 			scheduleEnabled: true,
@@ -143,6 +142,13 @@ export default {
 		}
 	},
 
+	watch: {
+		defaults: {
+			deep: true,
+			handler: 'applyDefaults',
+		},
+	},
+
 	mounted() {
 		this.searchGroups('')
 	},
@@ -150,13 +156,14 @@ export default {
 	methods: {
 		t,
 
+		applyDefaults() {
+			Object.assign(this, this.defaults)
+		},
+
 		resetForm() {
 			this.subject = ''
 			this.message = ''
-			this.createActivities = loadState('announcementcenter', 'createActivities')
-			this.createNotifications = loadState('announcementcenter', 'createNotifications')
-			this.sendEmails = loadState('announcementcenter', 'sendEmails')
-			this.allowComments = loadState('announcementcenter', 'allowComments')
+			this.applyDefaults()
 			this.groups = []
 			this.scheduleEnabled = true
 			this.deleteEnabled = true
