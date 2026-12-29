@@ -95,6 +95,54 @@ class APIController extends OCSController {
 		return new DataResponse($this->renderAnnouncement($announcement));
 	}
 
+	/**
+	 * @param list<string> $groups
+	 * @param bool $notify Notify the users again, with the notification types the announcement was published with
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/announcements/{id}')]
+	public function update(int $id, string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false): DataResponse {
+		if (!$this->manager->checkIsAdmin()) {
+			return new DataResponse(
+				['message' => 'Logged in user must be an admin'],
+				Http::STATUS_FORBIDDEN
+			);
+		}
+
+		try {
+			$announcement = $this->manager->getAnnouncement($id);
+		} catch (AnnouncementDoesNotExistException) {
+			return new DataResponse([], Http::STATUS_NOT_FOUND);
+		}
+		if (!$this->manager->canManage($announcement)) {
+			return new DataResponse([], Http::STATUS_FORBIDDEN);
+		}
+		if (!$this->manager->canAnnounceTo($groups)) {
+			return new DataResponse(
+				['error' => $this->l->t('You can only announce to groups you are a member of')],
+				Http::STATUS_FORBIDDEN
+			);
+		}
+		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
+
+		try {
+			$announcement = $this->manager->update($announcement, $subject, $message, $plainMessage, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify);
+		} catch (InvalidArgumentException $e) {
+			return new DataResponse(
+				['error' => $e->getCode() === 3 ? $this->l->t('Too many groups selected') : $this->l->t('The subject is too long or empty')],
+				Http::STATUS_BAD_REQUEST
+			);
+		}
+
+		$this->logger->info('Admin ' . $this->userSession->getUser()?->getUID() . ' updated announcement: "' . $announcement->getSubject() . '"');
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementUpdated->event('Announcement %s was updated for groups %s', [
+			'announcementId' => $id,
+			'groups' => implode(', ', $groups),
+		]));
+
+		return new DataResponse($this->renderAnnouncement($announcement));
+	}
+
 	protected function renderAnnouncement(Announcement $announcement): array {
 		$displayName = $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
 
@@ -114,6 +162,12 @@ class APIController extends OCSController {
 		if ($this->manager->canManage($announcement)) {
 			$result['schedule_time'] = $announcement->getScheduleTime();
 			$result['delete_time'] = $announcement->getDeleteTime();
+			$notificationOptions = (int)$announcement->getNotTypes();
+			$result['notification_types'] = [
+				'activities' => $this->notificationType->getActivities($notificationOptions),
+				'notifications' => $this->notificationType->getNotifications($notificationOptions),
+				'emails' => $this->notificationType->getEmail($notificationOptions),
+			];
 
 			if ($announcement->getScheduleTime()) {
 				$groupIds = json_decode($announcement->getGroups(), true);

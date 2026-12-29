@@ -108,11 +108,18 @@ class NotificationQueueJob extends QueuedJob {
 		$email = $this->mailer->createMessage();
 		$email->useTemplate($template);
 
-		$groups = $this->manager->getGroups($announcement);
+		// Members of excluded groups were notified before the groups were added
+		$this->notifiedUsers = [];
+		foreach ($publicity['excludeGroups'] ?? [] as $gid) {
+			foreach ($this->groupManager->get($gid)?->getUsers() ?? [] as $user) {
+				$this->notifiedUsers[$user->getUID()] = true;
+			}
+		}
+
+		$groups = $publicity['groups'] ?? $this->manager->getGroups($announcement);
 		if (\in_array('everyone', $groups, true)) {
 			$this->createPublicityEveryone($announcement->getUser(), $event, $notification, $email, $publicity);
 		} else {
-			$this->notifiedUsers = [];
 			$this->createPublicityGroups($announcement->getUser(), $event, $notification, $email, $groups, $publicity);
 		}
 	}
@@ -154,7 +161,7 @@ class NotificationQueueJob extends QueuedJob {
 	 */
 	protected function createPublicityEveryone(string $authorId, IEvent $event, INotification $notification, IMessage $email, array $publicity): void {
 		$this->userManager->callForSeenUsers(function (IUser $user) use ($authorId, $event, $notification, $email, $publicity): void {
-			if (!$this->enabledForGuestsUsers && $user->getBackend() instanceof UserBackend) {
+			if (isset($this->notifiedUsers[$user->getUID()]) || (!$this->enabledForGuestsUsers && $user->getBackend() instanceof UserBackend)) {
 				return;
 			}
 

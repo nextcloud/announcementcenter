@@ -59,6 +59,34 @@ class AnnouncementMapper extends QBMapper {
 	}
 
 	/**
+	 * @param Announcement $entity
+	 * @return Announcement
+	 */
+	#[\Override]
+	public function update(Entity $entity): Entity {
+		$fields = array_keys($entity->getUpdatedFields());
+		if ($fields === []) {
+			return $entity;
+		}
+
+		// The parent expects the primary key column to be named "id"
+		$query = $this->db->getQueryBuilder();
+		$query->update($this->getTableName())
+			->where($query->expr()->eq('announcement_id', $query->createNamedParameter($entity->getId(), IQueryBuilder::PARAM_INT)));
+		foreach ($fields as $property) {
+			$getter = 'get' . ucfirst($property);
+			$query->set(
+				$entity->propertyToColumn($property),
+				$query->createNamedParameter($entity->$getter(), $this->getParameterTypeForProperty($entity, $property)),
+			);
+		}
+		$query->executeStatement();
+		$entity->resetUpdatedFields();
+
+		return $entity;
+	}
+
+	/**
 	 * Deletes an entity from the table
 	 * @param Announcement $entity the entity that should be deleted
 	 * @return Announcement the deleted entity

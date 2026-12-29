@@ -4,7 +4,7 @@
 -->
 
 <template>
-	<div class="announcement__form">
+	<div class="announcement__form" :class="{ 'announcement__form--edit': announcement }">
 		<input
 			v-model="subject"
 			class="announcement__form__subject"
@@ -26,21 +26,28 @@
 				{{ t('announcementcenter', 'Select at least one group in the options to announce') }}
 			</span>
 
+			<NcButton v-if="announcement" @click="$emit('done')">
+				{{ t('announcementcenter', 'Cancel') }}
+			</NcButton>
+
 			<NcButton
 				variant="primary"
 				:disabled="!subject || (groupRequired && !groups.length)"
 				@click="onAnnounce">
-				{{ t('announcementcenter', 'Announce') }}
+				{{ announcement ? t('announcementcenter', 'Save') : t('announcementcenter', 'Announce') }}
 			</NcButton>
 
 			<NcActions>
-				<NcActionCheckbox v-if="activityEnabled" v-model="createActivities" value="1">
+				<NcActionCheckbox v-if="canNotifyAgain" v-model="notify" value="1">
+					{{ t('announcementcenter', 'Notify users about the update') }}
+				</NcActionCheckbox>
+				<NcActionCheckbox v-if="!isPublished && activityEnabled" v-model="createActivities" value="1">
 					{{ t('announcementcenter', 'Create activities') }}
 				</NcActionCheckbox>
-				<NcActionCheckbox v-if="notificationsEnabled" v-model="createNotifications" value="1">
+				<NcActionCheckbox v-if="!isPublished && notificationsEnabled" v-model="createNotifications" value="1">
 					{{ t('announcementcenter', 'Create notifications') }}
 				</NcActionCheckbox>
-				<NcActionCheckbox v-model="sendEmails" value="1">
+				<NcActionCheckbox v-if="!isPublished" v-model="sendEmails" value="1">
 					{{ t('announcementcenter', 'Send emails') }}
 				</NcActionCheckbox>
 				<NcActionCheckbox v-model="allowComments" value="1">
@@ -69,7 +76,7 @@
 				<NcActionInput
 					type="datetime-local"
 					:label="t('announcementcenter', 'Schedule announcement time')"
-					:disabled="!scheduleEnabled"
+					:disabled="isPublished"
 					isNativePicker
 					:modelValue="scheduleTime"
 					:min="new Date()"
@@ -82,7 +89,6 @@
 				<NcActionInput
 					type="datetime-local"
 					:label="t('announcementcenter', 'Schedule deletion time')"
-					:disabled="!deleteEnabled"
 					isNativePicker
 					:modelValue="deleteTime"
 					:min="getMinDeleteTime()"
@@ -117,6 +123,7 @@ import {
 	postAnnouncement,
 	searchGroups,
 	searchUsers,
+	updateAnnouncement,
 } from '../services/announcementsService.js'
 
 export default {
@@ -133,29 +140,74 @@ export default {
 		NcRichContenteditable,
 	},
 
+	props: {
+		/**
+		 * The announcement to edit, a new one is posted without it
+		 */
+		announcement: {
+			type: Object,
+			default: null,
+		},
+	},
+
+	emits: ['done'],
+
 	data() {
+		const announcement = this.announcement
 		return {
-			subject: '',
-			message: '',
-			userData: {},
+			subject: announcement?.subject ?? '',
+			message: announcement?.message ?? '',
+			userData: Object.fromEntries((announcement?.mentions ?? []).map(({ id, label }) => [id, {
+				id,
+				label,
+				icon: 'icon-user',
+				source: 'users',
+			}])),
+
 			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
 			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
 			groupRequired: loadState('announcementcenter', 'groupRequired'),
 			defaults,
 			...defaults,
-			groups: [],
+			...(announcement
+				? {
+						createActivities: announcement.notification_types.activities,
+						createNotifications: announcement.notification_types.notifications,
+						sendEmails: announcement.notification_types.emails,
+						allowComments: announcement.comments !== false,
+						allowReactions: announcement.reactions !== false,
+					}
+				: {}),
+
+			groups: (announcement?.groups ?? [])
+				.filter(({ id }) => id !== 'everyone')
+				.map(({ id, name }) => ({ id, label: name })),
+
 			groupOptions: [],
-			scheduleEnabled: true,
-			deleteEnabled: true,
-			scheduleTime: null,
-			deleteTime: null,
+			scheduleTime: announcement?.schedule_time ? new Date(announcement.schedule_time * 1000) : null,
+			deleteTime: announcement?.delete_time ? new Date(announcement.delete_time * 1000) : null,
+			notify: false,
 		}
+	},
+
+	computed: {
+		isPublished() {
+			return this.announcement !== null && !this.announcement.schedule_time
+		},
+
+		canNotifyAgain() {
+			return this.isPublished && Object.values(this.announcement.notification_types).includes(true)
+		},
 	},
 
 	watch: {
 		defaults: {
 			deep: true,
-			handler: 'applyDefaults',
+			handler() {
+				if (!this.announcement) {
+					this.applyDefaults()
+				}
+			},
 		},
 	},
 
@@ -175,8 +227,6 @@ export default {
 			this.message = ''
 			this.applyDefaults()
 			this.groups = []
-			this.scheduleEnabled = true
-			this.deleteEnabled = true
 			this.scheduleTime = null
 			this.deleteTime = null
 		},
@@ -230,26 +280,52 @@ export default {
 				})
 				.process(this.message)
 
+			// time in seconds
+			const scheduleTime = new Date(this.scheduleTime).getTime() / 1000
+			const deleteTime = new Date(this.deleteTime).getTime() / 1000
+
 			try {
-				const response = await postAnnouncement(
-					this.subject,
-					this.message,
-					plainMessage.value,
-					groups,
-					this.createActivities,
-					this.createNotifications,
-					this.sendEmails,
-					this.allowComments,
-					new Date(this.scheduleTime).getTime() / 1000, // time in seconds
-					new Date(this.deleteTime).getTime() / 1000,
-					this.allowReactions,
-				)
+				const response = this.announcement
+					? await updateAnnouncement(this.announcement.id, {
+							subject: this.subject,
+							message: this.message,
+							plainMessage: plainMessage.value,
+							groups,
+							activities: this.createActivities,
+							notifications: this.createNotifications,
+							emails: this.sendEmails,
+							comments: this.allowComments,
+							scheduleTime,
+							deleteTime,
+							reactions: this.allowReactions,
+							notify: this.notify,
+						})
+					: await postAnnouncement(
+							this.subject,
+							this.message,
+							plainMessage.value,
+							groups,
+							this.createActivities,
+							this.createNotifications,
+							this.sendEmails,
+							this.allowComments,
+							scheduleTime,
+							deleteTime,
+							this.allowReactions,
+						)
 				this.$store.dispatch('addAnnouncement', response.data.ocs.data)
 
-				this.resetForm()
+				if (this.announcement) {
+					this.$emit('done')
+				} else {
+					this.resetForm()
+				}
 			} catch (e) {
 				console.error(e)
-				showError(t('announcementcenter', 'An error occurred while posting the announcement'))
+				showError(e.response?.data?.ocs?.data?.error
+					?? (this.announcement
+						? t('announcementcenter', 'An error occurred while saving the announcement')
+						: t('announcementcenter', 'An error occurred while posting the announcement')))
 			}
 		},
 	},
@@ -262,6 +338,11 @@ export default {
 	padding: 0 10px;
 	margin: 70px auto 35px;
 	font-size: 15px;
+
+	&--edit {
+		padding: 0;
+		margin: 0;
+	}
 
 	&__subject {
 		width: 100%;

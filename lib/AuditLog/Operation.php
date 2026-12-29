@@ -16,6 +16,7 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
  */
 enum Operation: string {
 	case AnnouncementCreated = 'announcementcenter.announcement.created';
+	case AnnouncementUpdated = 'announcementcenter.announcement.updated';
 	case AnnouncementDeleted = 'announcementcenter.announcement.deleted';
 	case AnnouncementNotificationsDeleted = 'announcementcenter.announcement_notifications.deleted';
 

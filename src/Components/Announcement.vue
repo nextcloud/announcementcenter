@@ -5,7 +5,12 @@
 
 <template>
 	<div class="announcement">
-		<div class="announcement__header">
+		<NewForm
+			v-if="isEditing"
+			:announcement="$store.getters.announcement(id)"
+			@done="isEditing = false" />
+
+		<div v-if="!isEditing" class="announcement__header">
 			<h2
 				class="announcement__header__subject"
 				:title="subject">
@@ -62,6 +67,14 @@
 						</template>
 					</NcActionButton>
 					<NcActionButton
+						:closeAfterClick="true"
+						:name="t('announcementcenter', 'Edit announcement')"
+						@click="isEditing = true">
+						<template #icon>
+							<IconPencilOutline size="20" />
+						</template>
+					</NcActionButton>
+					<NcActionButton
 						:name="t('announcementcenter', 'Delete announcement')"
 						class="critical"
 						@click="onDeleteAnnouncement">
@@ -74,7 +87,7 @@
 		</div>
 
 		<div
-			v-if="message"
+			v-if="message && !isEditing"
 			class="announcement__message"
 			@click="onClickFoldedMessage">
 			<NcRichText
@@ -89,7 +102,7 @@
 				class="announcement__message__overlay" />
 		</div>
 
-		<div class="announcement__footer">
+		<div v-if="!isEditing" class="announcement__footer">
 			<NcButton
 				v-if="comments !== false"
 				variant="tertiary"
@@ -159,8 +172,10 @@ import NcUserBubble from '@nextcloud/vue/components/NcUserBubble'
 import IconBellOffOutline from 'vue-material-design-icons/BellOffOutline.vue'
 import IconEmoticonPlusOutline from 'vue-material-design-icons/EmoticonPlusOutline.vue'
 import IconLockOutline from 'vue-material-design-icons/LockOutline.vue'
+import IconPencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import IconTrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 import IconWeb from 'vue-material-design-icons/Web.vue'
+import NewForm from './NewForm.vue'
 import {
 	addReaction,
 	deleteAnnouncement,
@@ -175,8 +190,10 @@ export default {
 		IconBellOffOutline,
 		IconEmoticonPlusOutline,
 		IconLockOutline,
+		IconPencilOutline,
 		IconTrashCanOutline,
 		IconWeb,
+		NewForm,
 		NcActions,
 		NcActionButton,
 		NcButton,
@@ -264,6 +281,7 @@ export default {
 	data() {
 		return {
 			isMessageFolded: true,
+			isEditing: false,
 			availableReactions: loadState('announcementcenter', 'availableReactions', []),
 			isReactionPickerOpen: false,
 			// Names of the users per reaction, loaded on hover

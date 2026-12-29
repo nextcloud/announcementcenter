@@ -84,9 +84,78 @@ class Manager {
 	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
 	 */
 	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true): Announcement {
+		$announcement = new Announcement();
+		$this->setContent($announcement, $subject, $message, $plainMessage, $groups);
+		$announcement->setUser($user);
+		$announcement->setTime($time);
+		$announcement->setAllowComments((int)$comments);
+		$announcement->setAllowReactions((int)$reactions);
+		$announcement->setScheduleTime($scheduledTime);
+		$announcement->setDeleteTime($deleteTime);
+		$announcement->setNotTypes($notificationOptions);
+		$this->announcementMapper->insert($announcement);
+
+		if (is_null($scheduledTime) || $scheduledTime === 0) {
+			$this->publishAnnouncement($announcement);
+		}
+		return $announcement;
+	}
+
+	/**
+	 * Update an announcement, keeping its author.
+	 *
+	 * The notification options and schedule time can only be changed until the
+	 * announcement is published, removing the schedule time publishes it.
+	 * Once published, members of newly added groups are notified with the
+	 * original notification options, everyone else only when $notify is set.
+	 *
+	 * @param string[] $groups
+	 * @param int $time Current time, used as publishing time when the schedule time is removed
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
+	 */
+	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false): Announcement {
+		$this->setContent($announcement, $subject, $message, $plainMessage, $groups);
+		$announcement->setAllowComments((int)$comments);
+		$announcement->setAllowReactions((int)$reactions);
+		$announcement->setDeleteTime($deleteTime);
+
+		if ($announcement->getScheduleTime()) {
+			$announcement->setNotTypes($notificationOptions);
+			$announcement->setScheduleTime($scheduledTime);
+			if (!$scheduledTime) {
+				$announcement->setTime($time);
+			}
+			$this->announcementMapper->update($announcement);
+
+			if (!$scheduledTime) {
+				$this->publishAnnouncement($announcement);
+			}
+			return $announcement;
+		}
+
+		$this->announcementMapper->update($announcement);
+
+		$previousGroups = $this->getGroups($announcement);
+		$this->groupMapper->deleteGroupsForAnnouncement($announcement);
+		$addedGroups = array_values(array_diff($this->addGroupLinks($announcement), $previousGroups));
+
+		if ($notify) {
+			// Replace the existing notifications instead of duplicating them
+			$this->removeNotifications($announcement->getId());
+			$this->queueNotifications($announcement);
+		} elseif ($addedGroups !== [] && !in_array('everyone', $previousGroups, true)) {
+			$this->queueNotifications($announcement, ['groups' => $addedGroups, 'excludeGroups' => $previousGroups]);
+		}
+
+		return $announcement;
+	}
+
+	/**
+	 * @param string[] $groups
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
+	 */
+	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups): void {
 		$subject = trim($subject);
-		$message = trim($message);
-		$plainMessage = trim($plainMessage);
 		if (isset($subject[512])) {
 			throw new \InvalidArgumentException('Invalid subject', 1);
 		}
@@ -99,40 +168,36 @@ class Manager {
 			throw new \InvalidArgumentException('Too many groups', 3);
 		}
 
-		$announcement = new Announcement();
 		$announcement->setSubject($subject);
-		$announcement->setMessage($message);
-		$announcement->setPlainMessage($plainMessage);
-		$announcement->setUser($user);
-		$announcement->setTime($time);
-		$announcement->setAllowComments((int)$comments);
-		$announcement->setAllowReactions((int)$reactions);
+		$announcement->setMessage(trim($message));
+		$announcement->setPlainMessage(trim($plainMessage));
 		$announcement->setGroupsEncode($groups);
-		$announcement->setScheduleTime($scheduledTime);
-		$announcement->setDeleteTime($deleteTime);
-		$announcement->setNotTypes($notificationOptions);
-		$this->announcementMapper->insert($announcement);
-
-		if (is_null($scheduledTime) || $scheduledTime === 0) {
-			$this->publishAnnouncement($announcement);
-		}
-		return $announcement;
 	}
 
 	public function publishAnnouncement(Announcement $announcement) : void {
-		$addedGroups = 0;
-		$groups = $announcement->getGroupsDecode();
+		$this->addGroupLinks($announcement);
+		$this->queueNotifications($announcement);
+
+		$this->eventDispatcher->dispatchTyped(new AnnouncementPublished($announcement));
+	}
+
+	/**
+	 * Make the announcement visible to its existing groups, or to everyone when there is none
+	 *
+	 * @return string[] The linked group ids
+	 */
+	protected function addGroupLinks(Announcement $announcement): array {
+		$groups = array_values(array_filter($announcement->getGroupsDecode(), $this->groupManager->groupExists(...))) ?: ['everyone'];
 		foreach ($groups as $group) {
-			if ($this->groupManager->groupExists($group)) {
-				$this->addGroupLink($announcement, $group);
-				$addedGroups++;
-			}
+			$this->addGroupLink($announcement, $group);
 		}
+		return $groups;
+	}
 
-		if ($addedGroups === 0) {
-			$this->addGroupLink($announcement, 'everyone');
-		}
-
+	/**
+	 * @param array{groups?: string[], excludeGroups?: string[]} $audience Only notify the members of groups that are not a member of excludeGroups
+	 */
+	protected function queueNotifications(Announcement $announcement, array $audience = []): void {
 		$notificationOptions = $announcement->getNotTypes();
 		if ($notificationOptions) {
 			$this->jobList->add(NotificationQueueJob::class, [
@@ -140,10 +205,9 @@ class Manager {
 				'activities' => $this->notificationType->getActivities($notificationOptions),
 				'notifications' => $this->notificationType->getNotifications($notificationOptions),
 				'emails' => $this->notificationType->getEmail($notificationOptions),
+				...$audience,
 			]);
 		}
-
-		$this->eventDispatcher->dispatchTyped(new AnnouncementPublished($announcement));
 	}
 
 	protected function addGroupLink(Announcement $announcement, string $gid): void {
@@ -528,7 +592,7 @@ class Manager {
 	}
 
 	/**
-	 * Whether the user can delete the announcement and its notifications.
+	 * Whether the user can edit and delete the announcement and its notifications.
 	 * Posters restricted to their own groups can only manage their own
 	 * announcements and the ones only visible to groups they are a member of.
 	 */
