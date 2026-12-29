@@ -439,12 +439,12 @@ class NotificationQueueJobTest extends TestCase {
 	#[DataProvider('dataCreatePublicityEveryoneAndGroup')]
 	public function testCreatePublicityEveryone(array $publicity, bool $activities, bool $notifications, bool $emails): void {
 		$event = $this->createMock(IEvent::class);
-		$event->expects($activities ? self::exactly(5) : self::never())
+		$event->expects($activities ? self::exactly(4) : self::never())
 			->method('setAffectedUser')
 			->willReturnSelf();
 
 		$notification = $this->createMock(INotification::class);
-		$notification->expects($notifications ? self::exactly(4) : self::never())
+		$notification->expects($notifications ? self::exactly(3) : self::never())
 			->method('setUser')
 			->willReturnSelf();
 
@@ -475,9 +475,9 @@ class NotificationQueueJobTest extends TestCase {
 			})
 		;
 
-		$this->activityManager->expects($activities ? self::exactly(5) : self::never())
+		$this->activityManager->expects($activities ? self::exactly(4) : self::never())
 			->method('publish');
-		$this->notificationManager->expects($notifications ? self::exactly(4) : self::never())
+		$this->notificationManager->expects($notifications ? self::exactly(3) : self::never())
 			->method('notify');
 		$this->mailer->expects($emails ? self::exactly(3) : self::never())
 			->method('send');
@@ -515,6 +515,7 @@ class NotificationQueueJobTest extends TestCase {
 					$this->getUserMock('author', 'User One'),
 					$this->getUserMock('u2', 'User Two'),
 					$this->getUserMock('u3', 'User Three'),
+					$this->getUserMock('disabled-u6', 'User Six (disabled)'),
 				])],
 				['gid3', $this->getGroupMock([
 					$this->getUserMock('u3', 'User Three'),

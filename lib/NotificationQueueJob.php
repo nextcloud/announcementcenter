@@ -161,7 +161,7 @@ class NotificationQueueJob extends QueuedJob {
 	 */
 	protected function createPublicityEveryone(string $authorId, IEvent $event, INotification $notification, IMessage $email, array $publicity): void {
 		$this->userManager->callForSeenUsers(function (IUser $user) use ($authorId, $event, $notification, $email, $publicity): void {
-			if (isset($this->notifiedUsers[$user->getUID()]) || (!$this->enabledForGuestsUsers && $user->getBackend() instanceof UserBackend)) {
+			if (isset($this->notifiedUsers[$user->getUID()]) || !$user->isEnabled() || (!$this->enabledForGuestsUsers && $user->getBackend() instanceof UserBackend)) {
 				return;
 			}
 
@@ -176,7 +176,7 @@ class NotificationQueueJob extends QueuedJob {
 			}
 
 			$emailAddress = $user->getEMailAddress();
-			if (!empty($publicity['emails']) && $authorId !== $user->getUID() && $emailAddress && $user->isEnabled()) {
+			if (!empty($publicity['emails']) && $authorId !== $user->getUID() && $emailAddress) {
 				if (!$this->emailValidator->isValid($emailAddress)) {
 					$this->logger->warning('User has no valid email address: ' . $user->getUID());
 					return;
@@ -212,7 +212,7 @@ class NotificationQueueJob extends QueuedJob {
 				}
 
 				$uid = $user->getUID();
-				if (isset($this->notifiedUsers[$uid]) || $user->getLastLogin() === 0) {
+				if (isset($this->notifiedUsers[$uid]) || $user->getLastLogin() === 0 || !$user->isEnabled()) {
 					continue;
 				}
 
@@ -227,7 +227,7 @@ class NotificationQueueJob extends QueuedJob {
 				}
 
 				$emailAddress = $user->getEMailAddress();
-				if (!empty($publicity['emails']) && $authorId !== $uid && $emailAddress && $user->isEnabled()) {
+				if (!empty($publicity['emails']) && $authorId !== $uid && $emailAddress) {
 					if (!$this->emailValidator->isValid($emailAddress)) {
 						$this->logger->warning('User has no valid email address: ' . $uid);
 					} else {
