@@ -6,6 +6,10 @@
 All notable changes to this project will be documented in this file.
 
 ## 8.0.0-dev.1 – TBD
+### Added
+- Show the number of unread announcements on the app icon in the navigation
+  [#119](https://github.com/nextcloud/announcementcenter/issues/119)
+
 ### Changed
 - Updated translations
 - Updated dependencies
