@@ -80,6 +80,12 @@ class Announce extends Command {
 				'Do not allow reactions',
 			)
 			->addOption(
+				'level',
+				'l',
+				InputOption::VALUE_REQUIRED,
+				'Highlight the subject of the announcement: ' . implode(', ', Manager::LEVELS) . ' (default none)',
+			)
+			->addOption(
 				'schedule-time',
 				's',
 				InputOption::VALUE_OPTIONAL,
@@ -147,10 +153,16 @@ class Announce extends Command {
 			return 2;
 		}
 
+		$level = $input->getOption('level');
+		if ($level !== null && !in_array($level, Manager::LEVELS, true)) {
+			$output->writeln("Level '$level' is not one of: " . implode(', ', Manager::LEVELS));
+			return 2;
+		}
+
 		$plainMessage = $this->plainifyMessage($message);
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
-		$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'));
+		$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'), $level);
 		$output->writeln('Created announcement #' . $result->getId() . ': ' . $result->getSubject());
 
 		if ($scheduleTime) {

@@ -377,6 +377,31 @@ class ManagerTest extends TestCase {
 		$this->manager->announce('foo', '', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
 	}
 
+	public function testAnnounceLevel(): void {
+		$announcement = $this->manager->announce('foo', '', '', 'admin', 0, [], false, 0, 2000000000, null, true, 'warning');
+
+		self::assertSame('warning', $announcement->getLevel());
+	}
+
+	public function testAnnounceInvalidLevel(): void {
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Invalid level');
+		$this->expectExceptionCode(4);
+		$this->manager->announce('foo', '', '', 'admin', 0, [], false, 0, null, null, true, 'critical');
+	}
+
+	public function testUpdateResetsLevel(): void {
+		$announcement = $this->getAnnouncementToUpdate(3000);
+		$announcement->setLevel('error');
+
+		$this->manager->update($announcement, 'foo', '', '', [], false, false, 0, 2000, 3000);
+
+		self::assertNull($announcement->getLevel());
+	}
+
 	public function testDelete(): void {
 		$notification = $this->createMock(INotification::class);
 		$notification->expects(self::once())

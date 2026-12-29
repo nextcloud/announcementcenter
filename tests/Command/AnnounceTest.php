@@ -31,6 +31,7 @@ class AnnounceTest extends TestCase {
 	protected InputInterface&MockObject $input;
 	protected OutputInterface&MockObject $output;
 	protected Command $announceCommand;
+	protected ?string $level = null;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -118,6 +119,7 @@ class AnnounceTest extends TestCase {
 			'emails' => $emails,
 			'comments' => $comments,
 			'no-reactions' => false,
+			'level' => $this->level,
 			'schedule-time' => $scheduleTime,
 			'delete-time' => $deleteTime,
 			'group' => $group ?? ['everyone'],
@@ -160,6 +162,29 @@ class AnnounceTest extends TestCase {
 
 		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
 		self::assertequals(true, $result > 0);
+	}
+
+	public function testExecuteLevel(): void {
+		$this->level = 'error';
+		$this->setupInput('author', 'subject', 'message', null, false, false, false, false, null, null);
+		$this->userManager->method('get')
+			->willReturn($this->createUser(true));
+		$this->manager->expects($this->once())
+			->method('announce')
+			->with('subject', 'message', 'message', 'author', self::anything(), ['everyone'], false, self::anything(), null, null, true, 'error');
+
+		self::assertSame(0, self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]));
+	}
+
+	public function testExecuteInvalidLevel(): void {
+		$this->level = 'critical';
+		$this->setupInput('author', 'subject', 'message', null, false, false, false, false, null, null);
+		$this->userManager->method('get')
+			->willReturn($this->createUser(true));
+		$this->manager->expects($this->never())
+			->method('announce');
+
+		self::assertSame(2, self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]));
 	}
 
 	public function testExecuteDisabledUser(): void {

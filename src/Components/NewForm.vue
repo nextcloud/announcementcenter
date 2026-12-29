@@ -58,6 +58,17 @@
 				</NcActionCheckbox>
 				<NcActionSeparator />
 				<NcActionInput
+					v-model="level"
+					type="multiselect"
+					:options="levelOptions"
+					:inputLabel="t('announcementcenter', 'Highlight subject as')"
+					:placeholder="t('announcementcenter', 'Not highlighted')">
+					<template #icon>
+						<IconAlertCircleOutline :size="20" />
+					</template>
+				</NcActionInput>
+				<NcActionSeparator />
+				<NcActionInput
 					v-model="groups"
 					icon="icon-group"
 					type="multiselect"
@@ -116,6 +127,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcRichContenteditable from '@nextcloud/vue/components/NcRichContenteditable'
+import IconAlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import IconClockEnd from 'vue-material-design-icons/ClockEnd.vue'
 import IconClockStart from 'vue-material-design-icons/ClockStart.vue'
 import defaults from '../defaults.js'
@@ -130,6 +142,7 @@ export default {
 	name: 'NewForm',
 
 	components: {
+		IconAlertCircleOutline,
 		IconClockEnd,
 		IconClockStart,
 		NcActions,
@@ -154,8 +167,16 @@ export default {
 
 	data() {
 		const announcement = this.announcement
+		const levelOptions = [
+			{ id: 'info', label: t('announcementcenter', 'Info') },
+			{ id: 'success', label: t('announcementcenter', 'Success') },
+			{ id: 'warning', label: t('announcementcenter', 'Warning') },
+			{ id: 'error', label: t('announcementcenter', 'Error') },
+		]
 		return {
 			subject: announcement?.subject ?? '',
+			levelOptions,
+			level: levelOptions.find(({ id }) => id === announcement?.level) ?? null,
 			message: announcement?.message ?? '',
 			userData: Object.fromEntries((announcement?.mentions ?? []).map(({ id, label }) => [id, {
 				id,
@@ -224,6 +245,7 @@ export default {
 
 		resetForm() {
 			this.subject = ''
+			this.level = null
 			this.message = ''
 			this.applyDefaults()
 			this.groups = []
@@ -299,6 +321,7 @@ export default {
 							deleteTime,
 							reactions: this.allowReactions,
 							notify: this.notify,
+							level: this.level?.id ?? null,
 						})
 					: await postAnnouncement(
 							this.subject,
@@ -312,6 +335,7 @@ export default {
 							scheduleTime,
 							deleteTime,
 							this.allowReactions,
+							this.level?.id ?? null,
 						)
 				this.$store.dispatch('addAnnouncement', response.data.ocs.data)
 

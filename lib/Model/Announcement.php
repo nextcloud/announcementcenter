@@ -33,6 +33,8 @@ use OCP\AppFramework\Db\Entity;
  * @method ?int getDeleteTime()
  * @method void setNotTypes(int $notificationTypes)
  * @method int getNotTypes()
+ * @method void setLevel(?string $level)
+ * @method ?string getLevel()
  */
 class Announcement extends Entity {
 
@@ -69,6 +71,9 @@ class Announcement extends Entity {
 	/** @var int */
 	protected $notTypes;
 
+	/** @var ?string One of {@see \OCA\AnnouncementCenter\Manager::LEVELS}, null for a neutral announcement */
+	protected $level;
+
 	public function __construct() {
 		$this->addType('time', 'integer');
 		$this->addType('user', 'string');
@@ -81,6 +86,7 @@ class Announcement extends Entity {
 		$this->addType('deleteTime', 'integer');
 		$this->addType('groups', 'string');
 		$this->addType('notTypes', 'integer');
+		$this->addType('level', 'string');
 	}
 
 	public function getParsedSubject(): string {
