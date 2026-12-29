@@ -264,6 +264,7 @@ export default {
 	&__buttons {
 		display: flex;
 		justify-content: right;
+		margin-top: calc(2 * var(--default-grid-baseline));
 
 		:deep(.button-vue) {
 			margin-right: 10px;
