@@ -478,6 +478,10 @@ export default {
 			border-radius: var(--border-radius-container, var(--border-radius-large));
 			background-color: var(--color-background-hover);
 			scroll-margin-top: 70px;
+
+			.announcement__header__subject {
+				margin-top: 0;
+			}
 		}
 
 		&__header {
