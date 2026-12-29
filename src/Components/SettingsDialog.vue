@@ -43,6 +43,10 @@
 					:modelValue="defaults.allowComments"
 					:label="t('announcementcenter', 'Allow comments by default')"
 					@update:modelValue="setDefault('allowComments', 'allow_comments', $event)" />
+				<NcFormBoxSwitch
+					:modelValue="defaults.allowReactions"
+					:label="t('announcementcenter', 'Allow reactions by default')"
+					@update:modelValue="setDefault('allowReactions', 'allow_reactions', $event)" />
 			</NcFormBox>
 		</NcAppSettingsSection>
 	</NcAppSettingsDialog>

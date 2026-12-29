@@ -62,9 +62,10 @@ async function searchGroups(search) {
  * @param {boolean} comments Are comments allowed
  * @param {number} scheduleTime Time, when the announcement is scheduled
  * @param {number} deleteTime Time, when the announcement should be deleted
+ * @param {boolean} reactions Are reactions allowed
  * @return {object} The axios response
  */
-async function postAnnouncement(subject, message, plainMessage, groups, activities, notifications, emails, comments, scheduleTime = null, deleteTime = null) {
+async function postAnnouncement(subject, message, plainMessage, groups, activities, notifications, emails, comments, scheduleTime = null, deleteTime = null, reactions = true) {
 	return axios.post(generateOcsUrl('apps/announcementcenter/api/v1/announcements'), {
 		subject,
 		message,
@@ -76,6 +77,7 @@ async function postAnnouncement(subject, message, plainMessage, groups, activiti
 		comments,
 		scheduleTime,
 		deleteTime,
+		reactions,
 	})
 }
 
@@ -99,9 +101,49 @@ async function removeNotifications(id) {
 	return axios.delete(generateOcsUrl('apps/announcementcenter/api/v1/announcements/{id}/notifications', { id }))
 }
 
+/**
+ * Get the users that gave a reaction to an announcement
+ *
+ * @param {number} id The announcement id
+ * @param {string} reaction The emoji
+ * @return {object} The axios response
+ */
+async function getReactionUsers(id, reaction) {
+	return axios.get(generateOcsUrl('apps/announcementcenter/api/v1/announcements/{id}/reactions', { id }), {
+		params: { reaction },
+	})
+}
+
+/**
+ * Add a reaction of the current user to an announcement
+ *
+ * @param {number} id The announcement id
+ * @param {string} reaction The emoji
+ * @return {object} The axios response with the updated reactions
+ */
+async function addReaction(id, reaction) {
+	return axios.post(generateOcsUrl('apps/announcementcenter/api/v1/announcements/{id}/reactions', { id }), { reaction })
+}
+
+/**
+ * Remove a reaction of the current user from an announcement
+ *
+ * @param {number} id The announcement id
+ * @param {string} reaction The emoji
+ * @return {object} The axios response with the updated reactions
+ */
+async function deleteReaction(id, reaction) {
+	return axios.delete(generateOcsUrl('apps/announcementcenter/api/v1/announcements/{id}/reactions', { id }), {
+		params: { reaction },
+	})
+}
+
 export {
+	addReaction,
 	deleteAnnouncement,
+	deleteReaction,
 	getAnnouncements,
+	getReactionUsers,
 	postAnnouncement,
 	removeNotifications,
 	searchGroups,

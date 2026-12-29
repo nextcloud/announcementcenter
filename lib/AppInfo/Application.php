@@ -12,6 +12,7 @@ namespace OCA\AnnouncementCenter\AppInfo;
 use OCA\AnnouncementCenter\Dashboard\Widget;
 use OCA\AnnouncementCenter\Listener\BeforeTemplateRenderedListener;
 use OCA\AnnouncementCenter\Listener\CommentsEntityListener;
+use OCA\AnnouncementCenter\Listener\UserDeletedListener;
 use OCA\AnnouncementCenter\Notification\Notifier;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -19,6 +20,7 @@ use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\AppFramework\Http\Events\BeforeTemplateRenderedEvent;
 use OCP\Comments\CommentsEntityEvent;
+use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'announcementcenter';
@@ -32,6 +34,7 @@ class Application extends App implements IBootstrap {
 		$context->registerDashboardWidget(Widget::class);
 		$context->registerEventListener(BeforeTemplateRenderedEvent::class, BeforeTemplateRenderedListener::class);
 		$context->registerEventListener(CommentsEntityEvent::class, CommentsEntityListener::class);
+		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerNotifierService(Notifier::class);
 	}
 

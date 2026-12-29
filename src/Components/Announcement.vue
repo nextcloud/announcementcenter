@@ -89,13 +89,55 @@
 				class="announcement__message__overlay" />
 		</div>
 
-		<NcButton
-			v-if="comments !== false"
-			variant="tertiary"
-			class="announcement__comments"
-			@click="onClickCommentCount">
-			{{ commentsCount }}
-		</NcButton>
+		<div class="announcement__footer">
+			<NcButton
+				v-if="comments !== false"
+				variant="tertiary"
+				class="announcement__comments"
+				@click="onClickCommentCount">
+				{{ commentsCount }}
+			</NcButton>
+
+			<div v-if="reactions !== false" class="announcement__reactions">
+				<span
+					v-for="item in reactions"
+					:key="item.reaction"
+					:title="reactionUsers[item.reaction]"
+					@mouseenter="loadReactionUsers(item)"
+					@focusin="loadReactionUsers(item)">
+					<NcButton
+						size="small"
+						:pressed="item.self"
+						:disabled="!canReact"
+						@update:pressed="onToggleReaction(item.reaction, $event)">
+						{{ item.reaction }} {{ item.count }}
+					</NcButton>
+				</span>
+
+				<NcPopover v-if="canReact" v-model:shown="isReactionPickerOpen">
+					<template #trigger>
+						<NcButton
+							size="small"
+							variant="tertiary"
+							:aria-label="t('announcementcenter', 'Add reaction')"
+							:title="t('announcementcenter', 'Add reaction')">
+							<template #icon>
+								<IconEmoticonPlusOutline :size="20" />
+							</template>
+						</NcButton>
+					</template>
+					<div class="announcement__reactions__picker">
+						<NcButton
+							v-for="reaction in availableReactions"
+							:key="reaction"
+							:pressed="ownReactions.includes(reaction)"
+							@update:pressed="onToggleReaction(reaction, $event)">
+							{{ reaction }}
+						</NcButton>
+					</div>
+				</NcPopover>
+			</div>
+		</div>
 	</div>
 </template>
 
@@ -104,20 +146,26 @@ import { getCurrentUser } from '@nextcloud/auth'
 import {
 	showError,
 } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
 import { getLanguage, n, t } from '@nextcloud/l10n'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import NcDateTime from '@nextcloud/vue/components/NcDateTime'
+import NcPopover from '@nextcloud/vue/components/NcPopover'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcUserBubble from '@nextcloud/vue/components/NcUserBubble'
 import IconBellOffOutline from 'vue-material-design-icons/BellOffOutline.vue'
+import IconEmoticonPlusOutline from 'vue-material-design-icons/EmoticonPlusOutline.vue'
 import IconLockOutline from 'vue-material-design-icons/LockOutline.vue'
 import IconTrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 import IconWeb from 'vue-material-design-icons/Web.vue'
 import {
+	addReaction,
 	deleteAnnouncement,
+	deleteReaction,
+	getReactionUsers,
 	removeNotifications,
 } from '../services/announcementsService.js'
 
@@ -125,6 +173,7 @@ export default {
 	name: 'Announcement',
 	components: {
 		IconBellOffOutline,
+		IconEmoticonPlusOutline,
 		IconLockOutline,
 		IconTrashCanOutline,
 		IconWeb,
@@ -133,6 +182,7 @@ export default {
 		NcButton,
 		NcChip,
 		NcDateTime,
+		NcPopover,
 		NcRichText,
 		NcUserBubble,
 	},
@@ -188,6 +238,11 @@ export default {
 			required: true,
 		},
 
+		reactions: {
+			type: [Boolean, Array],
+			default: false,
+		},
+
 		notifications: {
 			type: Boolean,
 			default: false,
@@ -209,6 +264,10 @@ export default {
 	data() {
 		return {
 			isMessageFolded: true,
+			availableReactions: loadState('announcementcenter', 'availableReactions', []),
+			isReactionPickerOpen: false,
+			// Names of the users per reaction, loaded on hover
+			reactionUsers: {},
 		}
 	},
 
@@ -235,6 +294,14 @@ export default {
 			})
 
 			return { mentions, message: parts.join('') }
+		},
+
+		canReact() {
+			return this.availableReactions.length > 0
+		},
+
+		ownReactions() {
+			return this.reactions.filter(({ self }) => self).map(({ reaction }) => reaction)
 		},
 
 		boundariesElement() {
@@ -341,6 +408,37 @@ export default {
 			}
 		},
 
+		async onToggleReaction(reaction, add) {
+			this.isReactionPickerOpen = false
+			try {
+				const response = await (add ? addReaction : deleteReaction)(this.id, reaction)
+				this.$store.dispatch('setReactions', { id: this.id, reactions: response.data.ocs.data })
+				delete this.reactionUsers[reaction]
+			} catch (e) {
+				console.error(e)
+				showError(t('announcementcenter', 'An error occurred while reacting to the announcement'))
+			}
+		},
+
+		async loadReactionUsers({ reaction, count }) {
+			if (reaction in this.reactionUsers) {
+				return
+			}
+			this.reactionUsers[reaction] = ''
+
+			try {
+				const response = await getReactionUsers(this.id, reaction)
+				const users = response.data.ocs.data
+				const names = users.map(({ label }) => label).join(', ')
+				this.reactionUsers[reaction] = count > users.length
+					? n('announcementcenter', '{names} and %n more', '{names} and %n more', count - users.length, { names }, { escape: false, sanitize: false })
+					: names
+			} catch (e) {
+				console.error(e)
+				delete this.reactionUsers[reaction]
+			}
+		},
+
 		async onRemoveNotifications() {
 			try {
 				await removeNotifications(this.id)
@@ -430,6 +528,24 @@ export default {
 
 			:deep(img) {
 				max-width: 100%;
+			}
+		}
+
+		&__footer {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 4px;
+			margin-top: 12px;
+		}
+
+		&__reactions {
+			display: contents;
+
+			&__picker {
+				display: flex;
+				gap: 4px;
+				padding: 4px;
 			}
 		}
 

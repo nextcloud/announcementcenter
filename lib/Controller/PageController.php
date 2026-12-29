@@ -76,6 +76,14 @@ class PageController extends Controller {
 			$this->appConfig->getAppValueBool('allow_comments', true)
 		);
 		$this->initialState->provideInitialState(
+			'allowReactions',
+			$this->appConfig->getAppValueBool('allow_reactions', true)
+		);
+		$this->initialState->provideInitialState(
+			'availableReactions',
+			$this->manager->canReact() ? array_values(Manager::REACTIONS) : []
+		);
+		$this->initialState->provideInitialState(
 			'activeId',
 			$announcement
 		);

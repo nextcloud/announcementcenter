@@ -16,6 +16,8 @@ use OCA\AnnouncementCenter\Model\AnnouncementMapper;
 use OCA\AnnouncementCenter\Model\Group;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
+use OCA\AnnouncementCenter\Model\ReactionMapper;
+use OCA\Guests\UserBackend;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\BackgroundJob\IJobList;
@@ -35,11 +37,27 @@ class Manager {
 	/** Maximum length of the JSON encoded list of group ids of an announcement */
 	public const int MAX_GROUPS_LENGTH = 4000;
 
+	/** Reactions that can be given to an announcement, database value => emoji */
+	public const array REACTIONS = [
+		'thumbs_up' => '👍',
+		'thumbs_down' => '👎',
+		'laugh' => '😄',
+		'hooray' => '🎉',
+		'confused' => '😕',
+		'heart' => '❤️',
+		'rocket' => '🚀',
+		'eyes' => '👀',
+	];
+
+	/** Maximum number of users returned for a reaction */
+	public const int MAX_REACTION_USERS = 50;
+
 	protected ICache $unreadCache;
 
 	public function __construct(
 		protected AnnouncementMapper $announcementMapper,
 		protected GroupMapper $groupMapper,
+		protected ReactionMapper $reactionMapper,
 		protected IGroupManager $groupManager,
 		protected IUserManager $userManager,
 		protected INotificationManager $notificationManager,
@@ -65,7 +83,7 @@ class Manager {
 	 * @return Announcement
 	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
 	 */
-	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null): Announcement {
+	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true): Announcement {
 		$subject = trim($subject);
 		$message = trim($message);
 		$plainMessage = trim($plainMessage);
@@ -88,6 +106,7 @@ class Manager {
 		$announcement->setUser($user);
 		$announcement->setTime($time);
 		$announcement->setAllowComments((int)$comments);
+		$announcement->setAllowReactions((int)$reactions);
 		$announcement->setGroupsEncode($groups);
 		$announcement->setScheduleTime($scheduledTime);
 		$announcement->setDeleteTime($deleteTime);
@@ -152,6 +171,7 @@ class Manager {
 
 		// Delete comments
 		$this->commentsManager->deleteCommentsAtObject('announcement', (string)$id);
+		$this->reactionMapper->deleteForAnnouncement($id);
 
 		$announcement = $this->announcementMapper->getById($id);
 		$this->announcementMapper->delete($announcement);
@@ -336,6 +356,80 @@ class Manager {
 
 	public function getNumberOfComments(Announcement $announcement): int {
 		return $this->commentsManager->getNumberOfCommentsForObject('announcement', (string)$announcement->getId());
+	}
+
+	/**
+	 * Guests can read announcements, but not react to them
+	 */
+	public function canReact(): bool {
+		$user = $this->userSession->getUser();
+		return $user instanceof IUser && !$user->getBackend() instanceof UserBackend;
+	}
+
+	/**
+	 * Add or remove a reaction of the current user
+	 *
+	 * @param string $reaction One of the emojis of {@see self::REACTIONS}
+	 * @throws AnnouncementDoesNotExistException when the user can not see the announcement
+	 * @throws \InvalidArgumentException when the reaction is not supported (code 1), or the user can not react to the announcement (code 2)
+	 */
+	public function react(int $id, string $reaction, bool $add): Announcement {
+		$announcement = $this->getAnnouncement($id);
+		$user = $this->userSession->getUser();
+		if (!$user instanceof IUser || !$announcement->getAllowReactions() || !$this->canReact()) {
+			throw new \InvalidArgumentException('Reactions not allowed', 2);
+		}
+		$key = $this->getReactionKey($reaction);
+		$userId = $user->getUID();
+
+		if ($add) {
+			$this->reactionMapper->add($id, $userId, $key);
+		} else {
+			$this->reactionMapper->remove($id, $userId, $key);
+		}
+		return $announcement;
+	}
+
+	/**
+	 * @return list<array{reaction: string, count: int, self: bool}> Reactions given at least once
+	 */
+	public function getReactions(Announcement $announcement): array {
+		$summary = $this->reactionMapper->getSummary($announcement->getId(), $this->userSession->getUser()?->getUID() ?? '');
+
+		$reactions = [];
+		foreach (self::REACTIONS as $key => $emoji) {
+			if (isset($summary[$key])) {
+				$reactions[] = ['reaction' => $emoji, ...$summary[$key]];
+			}
+		}
+		return $reactions;
+	}
+
+	/**
+	 * @param string $reaction One of the emojis of {@see self::REACTIONS}
+	 * @return list<array{id: string, label: string}> The first {@see self::MAX_REACTION_USERS} users that gave the reaction
+	 * @throws AnnouncementDoesNotExistException when the user can not see the announcement
+	 * @throws \InvalidArgumentException when the reaction is not supported (code 1)
+	 */
+	public function getReactionUsers(int $id, string $reaction): array {
+		$this->getAnnouncement($id);
+		$userIds = $this->reactionMapper->getUserIds($id, $this->getReactionKey($reaction), self::MAX_REACTION_USERS);
+
+		return array_map(fn (string $userId): array => [
+			'id' => $userId,
+			'label' => $this->userManager->getDisplayName($userId) ?? $userId,
+		], $userIds);
+	}
+
+	/**
+	 * @throws \InvalidArgumentException when the reaction is not supported (code 1)
+	 */
+	protected function getReactionKey(string $reaction): string {
+		$key = array_search($reaction, self::REACTIONS, true);
+		if ($key === false) {
+			throw new \InvalidArgumentException('Invalid reaction', 1);
+		}
+		return $key;
 	}
 
 	public function hasNotifications(Announcement $announcement): bool {

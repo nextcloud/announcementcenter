@@ -12,6 +12,7 @@ use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Controller\APIController;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\Announcement;
+use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\AppFramework\Http;
@@ -206,6 +207,77 @@ class APIControllerTest extends TestCase {
 
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 		self::assertSame([], $this->auditEvents);
+	}
+
+	public static function dataReact(): array {
+		return [
+			'added' => [null, Http::STATUS_OK, [['reaction' => '👍', 'count' => 1, 'self' => true]]],
+			'invisible announcement' => [new AnnouncementDoesNotExistException(), Http::STATUS_NOT_FOUND, []],
+			'unsupported reaction' => [new \InvalidArgumentException('', 1), Http::STATUS_BAD_REQUEST, []],
+			'reactions not allowed' => [new \InvalidArgumentException('', 2), Http::STATUS_FORBIDDEN, []],
+		];
+	}
+
+	#[DataProvider('dataReact')]
+	public function testAddReaction(?\Exception $exception, int $statusCode, array $expectedData): void {
+		$announcement = new Announcement();
+		$react = $this->manager->expects(self::once())
+			->method('react')
+			->with(42, '👍', true);
+		if ($exception) {
+			$react->willThrowException($exception);
+		} else {
+			$react->willReturn($announcement);
+		}
+		$this->manager->method('getReactions')
+			->with($announcement)
+			->willReturn($expectedData);
+
+		$response = $this->getController()->addReaction(42, '👍');
+
+		self::assertSame($statusCode, $response->getStatus());
+		self::assertSame($expectedData, $response->getData());
+	}
+
+	public function testDeleteReaction(): void {
+		$announcement = new Announcement();
+		$this->manager->expects(self::once())
+			->method('react')
+			->with(42, '👍', false)
+			->willReturn($announcement);
+		$this->manager->method('getReactions')
+			->with($announcement)
+			->willReturn([]);
+
+		$response = $this->getController()->deleteReaction(42, '👍');
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertSame([], $response->getData());
+	}
+
+	public static function dataGetReactionUsers(): array {
+		return [
+			[null, Http::STATUS_OK, [['id' => 'alice', 'label' => 'Alice A.']]],
+			[new AnnouncementDoesNotExistException(), Http::STATUS_NOT_FOUND, []],
+			[new \InvalidArgumentException('', 1), Http::STATUS_BAD_REQUEST, []],
+		];
+	}
+
+	#[DataProvider('dataGetReactionUsers')]
+	public function testGetReactionUsers(?\Exception $exception, int $statusCode, array $expectedData): void {
+		$getUsers = $this->manager->expects(self::once())
+			->method('getReactionUsers')
+			->with(42, '👍');
+		if ($exception) {
+			$getUsers->willThrowException($exception);
+		} else {
+			$getUsers->willReturn($expectedData);
+		}
+
+		$response = $this->getController()->getReactionUsers(42, '👍');
+
+		self::assertSame($statusCode, $response->getStatus());
+		self::assertSame($expectedData, $response->getData());
 	}
 
 	public function testAddLogsAuditEvent(): void {

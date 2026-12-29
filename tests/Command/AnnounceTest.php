@@ -117,6 +117,7 @@ class AnnounceTest extends TestCase {
 			'notifications' => $notifications,
 			'emails' => $emails,
 			'comments' => $comments,
+			'no-reactions' => false,
 			'schedule-time' => $scheduleTime,
 			'delete-time' => $deleteTime,
 			'group' => $group ?? ['everyone'],

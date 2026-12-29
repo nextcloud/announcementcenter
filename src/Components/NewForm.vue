@@ -42,6 +42,9 @@
 				<NcActionCheckbox v-model="allowComments" value="1">
 					{{ t('announcementcenter', 'Allow comments') }}
 				</NcActionCheckbox>
+				<NcActionCheckbox v-model="allowReactions" value="1">
+					{{ t('announcementcenter', 'Allow reactions') }}
+				</NcActionCheckbox>
 				<NcActionSeparator />
 				<NcActionInput
 					v-model="groups"
@@ -232,6 +235,7 @@ export default {
 					this.allowComments,
 					new Date(this.scheduleTime).getTime() / 1000, // time in seconds
 					new Date(this.deleteTime).getTime() / 1000,
+					this.allowReactions,
 				)
 				this.$store.dispatch('addAnnouncement', response.data.ocs.data)
 

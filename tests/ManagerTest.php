@@ -14,6 +14,7 @@ use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
 use OCA\AnnouncementCenter\Model\AnnouncementMapper;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
+use OCA\AnnouncementCenter\Model\ReactionMapper;
 use OCA\AnnouncementCenter\NotificationQueueJob;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
@@ -37,6 +38,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 class ManagerTest extends TestCase {
 	protected AnnouncementMapper&MockObject $announcementMapper;
 	protected GroupMapper&MockObject $groupMapper;
+	protected ReactionMapper&MockObject $reactionMapper;
 	protected IGroupManager&MockObject $groupManager;
 	protected IUserManager&MockObject $userManager;
 	protected INotificationManager&MockObject $notificationManager;
@@ -54,6 +56,7 @@ class ManagerTest extends TestCase {
 
 		$this->announcementMapper = $this->createMock(AnnouncementMapper::class);
 		$this->groupMapper = $this->createMock(GroupMapper::class);
+		$this->reactionMapper = $this->createMock(ReactionMapper::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
@@ -71,6 +74,7 @@ class ManagerTest extends TestCase {
 		$this->manager = new Manager(
 			$this->announcementMapper,
 			$this->groupMapper,
+			$this->reactionMapper,
 			$this->groupManager,
 			$this->userManager,
 			$this->notificationManager,
@@ -286,6 +290,9 @@ class ManagerTest extends TestCase {
 		$this->commentsManager->expects(self::once())
 			->method('deleteCommentsAtObject')
 			->with('announcement', $this->identicalTo('23'));
+		$this->reactionMapper->expects(self::once())
+			->method('deleteForAnnouncement')
+			->with(23);
 
 		$announcement = $this->createMock(Announcement::class);
 		$this->announcementMapper->expects(self::once())
@@ -300,6 +307,121 @@ class ManagerTest extends TestCase {
 			->with($announcement);
 
 		$this->manager->delete(23);
+	}
+
+	protected function mockReactableAnnouncement(bool $allowReactions, array $groups = ['everyone']): Announcement {
+		$announcement = new Announcement();
+		$announcement->setId(23);
+		$announcement->setAllowReactions((int)$allowReactions);
+		$this->announcementMapper->method('getById')
+			->with(23)
+			->willReturn($announcement);
+		$this->appConfig->method('getAppValueArray')
+			->willReturn(['admin']);
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn($groups);
+		return $announcement;
+	}
+
+	public static function dataReact(): array {
+		return [
+			'add' => ['❤️', true, 'add'],
+			'remove' => ['👎', false, 'remove'],
+		];
+	}
+
+	#[DataProvider('dataReact')]
+	public function testReact(string $reaction, bool $add, string $method): void {
+		$announcement = $this->mockReactableAnnouncement(true);
+		$this->setUserGroups([]);
+
+		$this->reactionMapper->expects(self::once())
+			->method($method)
+			->with(23, 'uid', array_search($reaction, Manager::REACTIONS, true));
+
+		self::assertSame($announcement, $this->manager->react(23, $reaction, $add));
+	}
+
+	public static function dataReactThrows(): array {
+		return [
+			'unsupported emoji' => [true, [], '🦄', 1],
+			'database value instead of emoji' => [true, [], 'heart', 1],
+			'reactions disabled' => [false, [], '👍', 2],
+			'not logged in' => [true, null, '👍', 2],
+		];
+	}
+
+	#[DataProvider('dataReactThrows')]
+	public function testReactThrows(bool $allowReactions, ?array $userGroups, string $reaction, int $code): void {
+		$this->mockReactableAnnouncement($allowReactions);
+		$this->setUserGroups($userGroups);
+
+		$this->reactionMapper->expects(self::never())->method('add');
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode($code);
+
+		$this->manager->react(23, $reaction, true);
+	}
+
+	public function testReactInvisibleAnnouncement(): void {
+		$this->mockReactableAnnouncement(true, ['staff']);
+		$this->setUserGroups([]);
+
+		$this->reactionMapper->expects(self::never())->method('add');
+		$this->expectException(AnnouncementDoesNotExistException::class);
+
+		$this->manager->react(23, '👍', true);
+	}
+
+	public function testCanReactGuest(): void {
+		if (!class_exists(\OCA\Guests\UserBackend::class)) {
+			self::markTestSkipped('Guests app is not available');
+		}
+
+		$user = $this->getUserMock('guest');
+		$user->method('getBackend')
+			->willReturn($this->createMock(\OCA\Guests\UserBackend::class));
+		$this->userSession->method('getUser')
+			->willReturn($user);
+
+		self::assertFalse($this->manager->canReact());
+	}
+
+	public function testGetReactions(): void {
+		$announcement = new Announcement();
+		$announcement->setId(23);
+		$this->setUserGroups([]);
+
+		$this->reactionMapper->method('getSummary')
+			->with(23, 'uid')
+			->willReturn([
+				'rocket' => ['count' => 1, 'self' => true],
+				'removed-reaction' => ['count' => 5, 'self' => false],
+				'thumbs_up' => ['count' => 3, 'self' => false],
+			]);
+
+		self::assertSame([
+			['reaction' => '👍', 'count' => 3, 'self' => false],
+			['reaction' => '🚀', 'count' => 1, 'self' => true],
+		], $this->manager->getReactions($announcement));
+	}
+
+	public function testGetReactionUsers(): void {
+		$this->mockReactableAnnouncement(true);
+		$this->setUserGroups([]);
+
+		$this->reactionMapper->method('getUserIds')
+			->with(23, 'hooray', Manager::MAX_REACTION_USERS)
+			->willReturn(['alice', 'deleted']);
+		$this->userManager->method('getDisplayName')->willReturnMap([
+			['alice', 'Alice A.'],
+			['deleted', null],
+		]);
+
+		self::assertSame([
+			['id' => 'alice', 'label' => 'Alice A.'],
+			['id' => 'deleted', 'label' => 'deleted'],
+		], $this->manager->getReactionUsers(23, '🎉'));
 	}
 
 	protected function getUserMock($uid) {

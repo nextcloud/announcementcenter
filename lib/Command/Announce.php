@@ -74,6 +74,12 @@ class Announce extends Command {
 				'Allow comments',
 			)
 			->addOption(
+				'no-reactions',
+				null,
+				InputOption::VALUE_NONE,
+				'Do not allow reactions',
+			)
+			->addOption(
 				'schedule-time',
 				's',
 				InputOption::VALUE_OPTIONAL,
@@ -144,7 +150,7 @@ class Announce extends Command {
 		$plainMessage = $this->plainifyMessage($message);
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
-		$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime);
+		$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'));
 		$output->writeln('Created announcement #' . $result->getId() . ': ' . $result->getSubject());
 
 		if ($scheduleTime) {

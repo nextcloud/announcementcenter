@@ -23,6 +23,8 @@ use OCP\AppFramework\Db\Entity;
  * @method string getPlainMessage()
  * @method void setAllowComments(int $allowComments)
  * @method int getAllowComments()
+ * @method void setAllowReactions(int $allowReactions)
+ * @method int getAllowReactions()
  * @method void setGroups(string $groups)
  * @method string getGroups()
  * @method void setScheduleTime(?int $scheduleTime)
@@ -53,6 +55,9 @@ class Announcement extends Entity {
 	protected $allowComments;
 
 	/** @var int */
+	protected $allowReactions;
+
+	/** @var int */
 	protected $scheduleTime;
 
 	/** @var int */
@@ -71,6 +76,7 @@ class Announcement extends Entity {
 		$this->addType('message', 'string');
 		$this->addType('plainMessage', 'string');
 		$this->addType('allowComments', 'integer');
+		$this->addType('allowReactions', 'integer');
 		$this->addType('scheduleTime', 'integer');
 		$this->addType('deleteTime', 'integer');
 		$this->addType('groups', 'string');
@@ -105,7 +111,7 @@ class Announcement extends Entity {
 	 */
 	#[\Override]
 	public function propertyToColumn($property): string {
-		if ($property !== 'allowComments') {
+		if ($property !== 'allowComments' && $property !== 'allowReactions') {
 			$property = 'announcement' . ucfirst($property);
 		}
 

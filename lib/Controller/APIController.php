@@ -57,7 +57,7 @@ class APIController extends OCSController {
 	 * @param list<string> $groups
 	 */
 	#[NoAdminRequired]
-	public function add(string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null): DataResponse {
+	public function add(string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return new DataResponse(
 				['message' => 'Logged in user must be an admin'],
@@ -69,7 +69,7 @@ class APIController extends OCSController {
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
 		try {
-			$announcement = $this->manager->announce($subject, $message, $plainMessage, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime);
+			$announcement = $this->manager->announce($subject, $message, $plainMessage, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, $reactions);
 		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
 				['error' => $e->getCode() === 3 ? $this->l->t('Too many groups selected') : $this->l->t('The subject is too long or empty')],
@@ -99,6 +99,7 @@ class APIController extends OCSController {
 			'mentions' => $this->manager->getMentions($announcement),
 			'groups' => null,
 			'comments' => $announcement->getAllowComments() ? $this->manager->getNumberOfComments($announcement) : false,
+			'reactions' => $announcement->getAllowReactions() ? $this->manager->getReactions($announcement) : false,
 		];
 
 		if ($this->manager->checkIsAdmin()) {
@@ -181,6 +182,42 @@ class APIController extends OCSController {
 		]));
 
 		return new DataResponse();
+	}
+
+	#[NoAdminRequired]
+	public function getReactionUsers(int $id, string $reaction): DataResponse {
+		try {
+			return new DataResponse($this->manager->getReactionUsers($id, $reaction));
+		} catch (AnnouncementDoesNotExistException) {
+			return new DataResponse([], Http::STATUS_NOT_FOUND);
+		} catch (InvalidArgumentException) {
+			return new DataResponse([], Http::STATUS_BAD_REQUEST);
+		}
+	}
+
+	#[NoAdminRequired]
+	public function addReaction(int $id, string $reaction): DataResponse {
+		return $this->react($id, $reaction, true);
+	}
+
+	#[NoAdminRequired]
+	public function deleteReaction(int $id, string $reaction): DataResponse {
+		return $this->react($id, $reaction, false);
+	}
+
+	/**
+	 * Responds with the updated reactions of the announcement
+	 */
+	protected function react(int $id, string $reaction, bool $add): DataResponse {
+		try {
+			$announcement = $this->manager->react($id, $reaction, $add);
+		} catch (AnnouncementDoesNotExistException) {
+			return new DataResponse([], Http::STATUS_NOT_FOUND);
+		} catch (InvalidArgumentException $e) {
+			return new DataResponse([], $e->getCode() === 2 ? Http::STATUS_FORBIDDEN : Http::STATUS_BAD_REQUEST);
+		}
+
+		return new DataResponse($this->manager->getReactions($announcement));
 	}
 
 	#[NoAdminRequired]
