@@ -345,6 +345,13 @@ export default {
 			margin-top: 70px;
 		}
 
+		&--active {
+			padding-block: 10px;
+			border-radius: var(--border-radius-container, var(--border-radius-large));
+			background-color: var(--color-background-hover);
+			scroll-margin-top: 70px;
+		}
+
 		&__header {
 			&__details {
 				display: flex;
