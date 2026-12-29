@@ -17,6 +17,9 @@ return RectorConfig::configure()
 		__DIR__ . '/templates',
 		__DIR__ . '/tests',
 	])
+	->withSkip([
+		__DIR__ . '/tests/Integration/vendor',
+	])
 	->withPhpSets(php83: true)
 	->withSets([
 		NextcloudSets::NEXTCLOUD_35,

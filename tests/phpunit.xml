@@ -12,6 +12,7 @@
 		 xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd">
   <testsuite name="announcementcenter">
     <directory>.</directory>
+    <exclude>Integration</exclude>
   </testsuite>
   <source>
     <include>
