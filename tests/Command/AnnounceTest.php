@@ -13,6 +13,7 @@ use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -133,8 +134,8 @@ class AnnounceTest extends TestCase {
 	public function testExecuteSuccessfully(string $user, string $subject, string $message, ?array $group, bool $activities, bool $notifications, bool $emails, bool $comments, string|int|null $scheduleTime, string|int|null $deleteTime): void {
 		$this->setupInput($user, $subject, $message, $group, $activities, $notifications, $emails, $comments, $scheduleTime, $deleteTime);
 		$this->userManager->expects($this->once())
-			->method('userExists')
-			->willReturn($user !== 'invalid');
+			->method('get')
+			->willReturn($user !== 'invalid' ? $this->createUser(true) : null);
 		$this->time->expects($this->any())
 			->method('getTime')
 			->willReturn(10);
@@ -150,13 +151,33 @@ class AnnounceTest extends TestCase {
 	public function testExecuteException(string $user, string $subject, string $message, ?array $group, bool $activities, bool $notifications, bool $emails, bool $comments, string|int|null $scheduleTime, string|int|null $deleteTime): void {
 		$this->setupInput($user, $subject, $message, $group, $activities, $notifications, $emails, $comments, $scheduleTime, $deleteTime);
 		$this->userManager->expects($this->once())
-			->method('userExists')
-			->willReturn($user !== 'invalid');
+			->method('get')
+			->willReturn($user !== 'invalid' ? $this->createUser(true) : null);
 		$this->time->expects($this->any())
 			->method('getTime')
 			->willReturn(10);
 
 		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
 		self::assertequals(true, $result > 0);
+	}
+
+	public function testExecuteDisabledUser(): void {
+		$this->setupInput('author', 'subject', 'message', null, false, false, false, false, null, null);
+		$this->userManager->expects($this->once())
+			->method('get')
+			->with('author')
+			->willReturn($this->createUser(false));
+		$this->manager->expects($this->never())
+			->method('announce');
+
+		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
+		self::assertSame(1, $result);
+	}
+
+	protected function createUser(bool $enabled): IUser&MockObject {
+		$user = $this->createMock(IUser::class);
+		$user->method('isEnabled')
+			->willReturn($enabled);
+		return $user;
 	}
 }
