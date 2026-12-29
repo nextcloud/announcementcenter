@@ -33,6 +33,7 @@ All notable changes to this project will be documented in this file.
   [#695](https://github.com/nextcloud/announcementcenter/issues/695)
 - Keep paragraphs together in emails and add a button to open the announcement
   [#644](https://github.com/nextcloud/announcementcenter/issues/644)
+- Fix database error when scheduling or deleting an announcement after January 2038
 
 ## 7.5.2 – 2026-12-04
 ### Changed
