@@ -234,13 +234,14 @@ class APIControllerTest extends TestCase {
 
 	public static function dataAddThrows(): array {
 		return [
-			['', ['error' => 'The subject is too long or empty']],
-			[str_repeat('a', 513), ['error' => 'The subject is too long or empty']],
+			['', 2, ['error' => 'The subject is too long or empty']],
+			[str_repeat('a', 513), 1, ['error' => 'The subject is too long or empty']],
+			['subject', 3, ['error' => 'Too many groups selected']],
 		];
 	}
 
 	#[DataProvider('dataAddThrows')]
-	public function testAddThrows(string $subject, array $expectedData): void {
+	public function testAddThrows(string $subject, int $code, array $expectedData): void {
 		$this->manager->expects(self::once())
 			->method('checkIsAdmin')
 			->willReturn(true);
@@ -251,7 +252,7 @@ class APIControllerTest extends TestCase {
 		$this->manager->expects(self::once())
 			->method('announce')
 			->with($subject, '', '', 'author', self::anything())
-			->willThrowException(new \InvalidArgumentException());
+			->willThrowException(new \InvalidArgumentException('', $code));
 
 		$controller = $this->getController();
 
