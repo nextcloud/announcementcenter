@@ -9,6 +9,8 @@ All notable changes to this project will be documented in this file.
 ### Added
 - Show the number of unread announcements on the app icon in the navigation
   [#119](https://github.com/nextcloud/announcementcenter/issues/119)
+- React to announcements with emojis, can be disabled per announcement
+  [#474](https://github.com/nextcloud/announcementcenter/issues/474)
 
 ### Changed
 - Updated translations

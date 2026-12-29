@@ -76,12 +76,15 @@ class PageControllerTest extends TestCase {
 	public function testIndex(bool $isAdmin, bool $activityEnabled, bool $notificationsEnabled, bool $createActivitiesConfig, bool $createActivities, bool $createNotificationsConfig, bool $createNotifications, bool $sendEmailsConfig, bool $sendEmails, bool $allowCommentsConfig, bool $allowComments, bool $isServerAdmin): void {
 		$this->manager->method('checkIsAdmin')
 			->willReturn($isAdmin);
+		$this->manager->method('canReact')
+			->willReturn($isAdmin);
 		$this->appConfig->method('getAppValueBool')
 			->willReturnMap([
 				['create_activities', true, $createActivitiesConfig],
 				['create_notifications', true, $createNotificationsConfig],
 				['send_emails', true, $sendEmailsConfig],
 				['allow_comments', true, $allowCommentsConfig],
+				['allow_reactions', true, !$allowCommentsConfig],
 			]);
 
 		$this->appManager->method('isEnabledForUser')
@@ -112,6 +115,8 @@ class PageControllerTest extends TestCase {
 			['createNotifications', $createNotifications],
 			['sendEmails', $sendEmails],
 			['allowComments', $allowComments],
+			['allowReactions', !$allowComments],
+			['availableReactions', $isAdmin ? ['👍', '👎', '😄', '🎉', '😕', '❤️', '🚀', '👀'] : []],
 			['activeId', 0],
 		];
 		if ($isServerAdmin) {

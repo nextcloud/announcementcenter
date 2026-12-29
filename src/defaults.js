@@ -14,4 +14,5 @@ export default reactive({
 	createNotifications: loadState('announcementcenter', 'createNotifications'),
 	sendEmails: loadState('announcementcenter', 'sendEmails'),
 	allowComments: loadState('announcementcenter', 'allowComments'),
+	allowReactions: loadState('announcementcenter', 'allowReactions'),
 })

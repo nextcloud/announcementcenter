@@ -51,6 +51,20 @@ const mutations = {
 
 		state.announcements[id].notifications = false
 	},
+
+	/**
+	 * Replace the reactions of an announcement
+	 *
+	 * @param {object} state current store state
+	 * @param {object} payload the mutation payload
+	 * @param {number} payload.id the id of the announcement
+	 * @param {Array} payload.reactions the new reactions
+	 */
+	setReactions(state, { id, reactions }) {
+		if (state.announcements[id]) {
+			state.announcements[id].reactions = reactions
+		}
+	},
 }
 
 const actions = {
@@ -82,6 +96,16 @@ const actions = {
 	 */
 	removeNotifications(context, id) {
 		context.commit('removeNotifications', id)
+	},
+
+	/**
+	 * Replace the reactions of an announcement
+	 *
+	 * @param {object} context default store context
+	 * @param {object} payload the id of the announcement and its new reactions
+	 */
+	setReactions(context, payload) {
+		context.commit('setReactions', payload)
 	},
 }
 
