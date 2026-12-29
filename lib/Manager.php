@@ -22,6 +22,8 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Comments\ICommentsManager;
 use OCP\DB\Exception;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\ICache;
+use OCP\ICacheFactory;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -30,6 +32,8 @@ use OCP\Notification\IManager as INotificationManager;
 class Manager {
 	/** Maximum length of the JSON encoded list of group ids of an announcement */
 	public const int MAX_GROUPS_LENGTH = 4000;
+
+	protected ICache $unreadCache;
 
 	public function __construct(
 		protected AnnouncementMapper $announcementMapper,
@@ -42,7 +46,9 @@ class Manager {
 		protected NotificationType $notificationType,
 		protected IEventDispatcher $eventDispatcher,
 		protected IAppConfig $appConfig,
+		ICacheFactory $cacheFactory,
 	) {
+		$this->unreadCache = $cacheFactory->createDistributed('announcementcenter-unread');
 	}
 
 	/**
@@ -139,6 +145,7 @@ class Manager {
 		$notification->setApp('announcementcenter')
 			->setObject('announcement', (string)$id);
 		$this->notificationManager->markProcessed($notification);
+		$this->unreadCache->clear();
 
 		// Delete comments
 		$this->commentsManager->deleteCommentsAtObject('announcement', (string)$id);
@@ -227,7 +234,26 @@ class Manager {
 				->setUser($user->getUID())
 				->setObject('announcement', (string)$id);
 			$this->notificationManager->markProcessed($notification);
+			$this->unreadCache->remove($user->getUID());
 		}
+	}
+
+	/**
+	 * Number of announcements the user still has a notification for
+	 *
+	 * Cached for 5 minutes, so new announcements and notifications dismissed
+	 * outside of this app can take that long to be reflected.
+	 */
+	public function getUnreadCount(string $userId): int {
+		$count = $this->unreadCache->get($userId);
+		if ($count === null) {
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp('announcementcenter')
+				->setUser($userId);
+			$count = $this->notificationManager->getCount($notification);
+			$this->unreadCache->set($userId, $count, 300);
+		}
+		return (int)$count;
 	}
 
 	public function getNumberOfComments(Announcement $announcement): int {
@@ -285,6 +311,7 @@ class Manager {
 		$notification->setApp('announcementcenter')
 			->setObject('announcement', (string)$id);
 		$this->notificationManager->markProcessed($notification);
+		$this->unreadCache->clear();
 	}
 
 	/**

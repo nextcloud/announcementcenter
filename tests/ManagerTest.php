@@ -20,6 +20,8 @@ use OCP\AppFramework\Services\IAppConfig;
 use OCP\BackgroundJob\IJobList;
 use OCP\Comments\ICommentsManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\ICache;
+use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
@@ -41,6 +43,7 @@ class ManagerTest extends TestCase {
 	protected NotificationType&MockObject $notificationType;
 	protected IEventDispatcher&MockObject $eventDispatcher;
 	protected IAppConfig&MockObject $appConfig;
+	protected ICache&MockObject $unreadCache;
 	protected Manager $manager;
 
 	protected function setUp(): void {
@@ -57,6 +60,10 @@ class ManagerTest extends TestCase {
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 
+		$this->unreadCache = $this->createMock(ICache::class);
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($this->unreadCache);
+
 		$this->manager = new Manager(
 			$this->announcementMapper,
 			$this->groupMapper,
@@ -68,11 +75,47 @@ class ManagerTest extends TestCase {
 			$this->notificationType,
 			$this->eventDispatcher,
 			$this->appConfig,
+			$cacheFactory,
 		);
 
 		$query = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
 		$query->delete('announcements')->executeStatement();
 		$query->delete('announcements_map')->executeStatement();
+	}
+
+	public function testGetUnreadCountCachesNotificationCount(): void {
+		$notification = $this->createMock(INotification::class);
+		$notification->expects(self::once())->method('setApp')->with('announcementcenter')->willReturnSelf();
+		$notification->expects(self::once())->method('setUser')->with('alice')->willReturnSelf();
+		$this->notificationManager->method('createNotification')->willReturn($notification);
+		$this->notificationManager->expects(self::once())->method('getCount')->with($notification)->willReturn(3);
+
+		$this->unreadCache->method('get')->with('alice')->willReturn(null);
+		$this->unreadCache->expects(self::once())->method('set')->with('alice', 3, 300);
+
+		self::assertSame(3, $this->manager->getUnreadCount('alice'));
+	}
+
+	public function testGetUnreadCountUsesCache(): void {
+		$this->unreadCache->method('get')->with('alice')->willReturn(0);
+		$this->notificationManager->expects(self::never())->method('getCount');
+
+		self::assertSame(0, $this->manager->getUnreadCount('alice'));
+	}
+
+	public function testMarkNotificationReadInvalidatesUnreadCount(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$this->userSession->method('getUser')->willReturn($user);
+
+		$notification = $this->createMock(INotification::class);
+		$notification->method('setApp')->willReturnSelf();
+		$notification->method('setUser')->willReturnSelf();
+		$this->notificationManager->method('createNotification')->willReturn($notification);
+
+		$this->unreadCache->expects(self::once())->method('remove')->with('alice');
+
+		$this->manager->markNotificationRead(42);
 	}
 
 	public function testAnnounceGood(): void {
