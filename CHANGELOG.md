@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - Require Nextcloud 35+
 - Require PHP 8.3+
 
+### Fixed
+- Fix database error when selecting many groups for an announcement
+  [#927](https://github.com/nextcloud/announcementcenter/issues/927)
+
 ## 7.5.2 – 2026-12-04
 ### Changed
 - Updated translations

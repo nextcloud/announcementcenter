@@ -70,9 +70,9 @@ class APIController extends OCSController {
 
 		try {
 			$announcement = $this->manager->announce($subject, $message, $plainMessage, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime);
-		} catch (InvalidArgumentException) {
+		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
-				['error' => $this->l->t('The subject is too long or empty')],
+				['error' => $e->getCode() === 3 ? $this->l->t('Too many groups selected') : $this->l->t('The subject is too long or empty')],
 				Http::STATUS_BAD_REQUEST
 			);
 		}

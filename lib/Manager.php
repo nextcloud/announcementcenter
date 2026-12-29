@@ -28,6 +28,9 @@ use OCP\IUserSession;
 use OCP\Notification\IManager as INotificationManager;
 
 class Manager {
+	/** Maximum length of the JSON encoded list of group ids of an announcement */
+	public const int MAX_GROUPS_LENGTH = 4000;
+
 	public function __construct(
 		protected AnnouncementMapper $announcementMapper,
 		protected GroupMapper $groupMapper,
@@ -51,7 +54,7 @@ class Manager {
 	 * @param string[] $groups
 	 * @param bool $comments
 	 * @return Announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), or the list of groups is too long (code 3)
 	 */
 	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null): Announcement {
 		$subject = trim($subject);
@@ -63,6 +66,10 @@ class Manager {
 
 		if ($subject === '') {
 			throw new \InvalidArgumentException('Invalid subject', 2);
+		}
+
+		if (strlen(json_encode($groups, JSON_THROW_ON_ERROR)) > self::MAX_GROUPS_LENGTH) {
+			throw new \InvalidArgumentException('Too many groups', 3);
 		}
 
 		$announcement = new Announcement();

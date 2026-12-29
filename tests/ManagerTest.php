@@ -109,6 +109,24 @@ class ManagerTest extends TestCase {
 		$this->manager->announce(str_repeat('a', 513), '', '', '', 0, [], false, 7);
 	}
 
+	public function testAnnounceManyGroups(): void {
+		$groups = array_map(static fn (int $i): string => $i . '_' . str_repeat('g', 60), range(1, 50));
+
+		$this->announcementMapper->expects(self::once())
+			->method('insert');
+
+		$announcement = $this->manager->announce('foo', 'bar', 'baz', 'admin', 0, $groups, false, 0, 2000000000);
+
+		self::assertSame($groups, $announcement->getGroupsDecode());
+	}
+
+	public function testAnnounceTooManyGroups(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Too many groups');
+		$this->expectExceptionCode(3);
+		$this->manager->announce('foo', '', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
+	}
+
 	public function testDelete(): void {
 		$notification = $this->createMock(INotification::class);
 		$notification->expects(self::once())
