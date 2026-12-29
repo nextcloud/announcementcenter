@@ -18,6 +18,8 @@ use OCP\BackgroundJob\QueuedJob;
 use OCP\IAppConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
+use OCP\IL10N;
+use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Mail\IEMailTemplate;
@@ -43,6 +45,8 @@ class NotificationQueueJob extends QueuedJob {
 		private readonly Manager $manager,
 		private readonly IAppConfig $appConfig,
 		private readonly IEmailValidator $emailValidator,
+		private readonly IURLGenerator $urlGenerator,
+		private readonly IL10N $l10n,
 	) {
 		parent::__construct($time);
 	}
@@ -94,6 +98,12 @@ class NotificationQueueJob extends QueuedJob {
 		$template->addHeader();
 		$template->addHeading($announcement->getSubject());
 		$this->setMailBody($template, $announcement->getPlainMessage());
+		$template->addBodyButton(
+			$this->l10n->t('Read announcement'),
+			$this->urlGenerator->linkToRouteAbsolute('announcementcenter.page.index', [
+				'announcement' => $announcement->getId(),
+			])
+		);
 		$template->addFooter();
 		$email = $this->mailer->createMessage();
 		$email->useTemplate($template);
@@ -108,26 +118,30 @@ class NotificationQueueJob extends QueuedJob {
 	}
 
 	/**
-	 * Special-treat list items and strip empty lines
-	 *
-	 * @param IEMailTemplate $template
-	 * @param string $message
-	 *
-	 * @return void
+	 * Lines separated by an empty line are grouped into paragraphs,
+	 * lines starting with "* " or "- " are added as list items
 	 */
 	protected function setMailBody(IEMailTemplate $template, string $message): void {
+		$paragraph = [];
 		$lines = explode("\n", $message);
+		// Trailing empty line so the last paragraph is added as well
+		$lines[] = '';
 
 		foreach ($lines as $line) {
 			$trimmed = trim($line);
-			if ($trimmed === '') {
+			$isListItem = str_starts_with($trimmed, '* ') || str_starts_with($trimmed, '- ');
+			if ($trimmed !== '' && !$isListItem) {
+				$paragraph[] = $trimmed;
 				continue;
 			}
 
-			if (str_starts_with($trimmed, '* ')) {
+			if ($paragraph !== []) {
+				$text = implode("\n", $paragraph);
+				$template->addBodyText(nl2br(htmlspecialchars($text)), $text);
+				$paragraph = [];
+			}
+			if ($isListItem) {
 				$template->addBodyListItem(trim(substr($trimmed, 1)), '', '', '', false);
-			} else {
-				$template->addBodyText($line);
 			}
 		}
 	}
