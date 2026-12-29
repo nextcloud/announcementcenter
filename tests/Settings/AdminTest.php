@@ -10,6 +10,7 @@ namespace OCA\AnnouncementCenter\Tests\Settings;
 
 use OCA\AnnouncementCenter\Settings\Admin;
 use OCA\AnnouncementCenter\Tests\TestCase;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
@@ -20,12 +21,14 @@ class AdminTest extends TestCase {
 	private Admin $admin;
 	protected IInitialState&MockObject $initialState;
 	protected IAppConfig&MockObject $appConfig;
+	protected IAppManager&MockObject $appManager;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->admin = new Admin($this->appConfig, $this->initialState);
+		$this->appManager = $this->createMock(IAppManager::class);
+		$this->admin = new Admin($this->appConfig, $this->initialState, $this->appManager);
 	}
 
 	public static function dataGetForm(): array {
@@ -98,11 +101,23 @@ class AdminTest extends TestCase {
 				['admin_groups', ['admin'], $adminGroups],
 			]);
 
+		$this->appManager->method('isEnabledForUser')
+			->willReturnMap([
+				['activity', null, false],
+				['notifications', null, true],
+			]);
+
 		$this->initialState->method('provideInitialState')
 			->willReturnCallback(function ($key, $data) use ($adminGroups, $createActivities, $createNotifications, $sendEmails, $allowComments): void {
 				switch ($key) {
 					case 'admin_groups':
 						self::assertEquals($adminGroups, $data);
+						break;
+					case 'activity_enabled':
+						self::assertFalse($data);
+						break;
+					case 'notifications_enabled':
+						self::assertTrue($data);
 						break;
 					case 'create_activities':
 						self::assertEquals($createActivities, $data);

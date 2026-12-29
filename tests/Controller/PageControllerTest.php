@@ -11,6 +11,7 @@ namespace OCA\AnnouncementCenter\Tests\Controller;
 use OCA\AnnouncementCenter\Controller\PageController;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Tests\TestCase;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Comments\ICommentsManager;
@@ -27,6 +28,7 @@ class PageControllerTest extends TestCase {
 	protected ICommentsManager&MockObject $commentsManager;
 	protected IInitialState&MockObject $initialState;
 	protected IAppConfig&MockObject $appConfig;
+	protected IAppManager&MockObject $appManager;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -36,6 +38,7 @@ class PageControllerTest extends TestCase {
 		$this->commentsManager = $this->createMock(ICommentsManager::class);
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->appManager = $this->createMock(IAppManager::class);
 	}
 
 	protected function getController(): PageController {
@@ -46,19 +49,22 @@ class PageControllerTest extends TestCase {
 			$this->commentsManager,
 			$this->initialState,
 			$this->appConfig,
+			$this->appManager,
 		);
 	}
 
 	public static function dataIndex(): array {
 		return [
-			[true, true, true, false, false, false, false, false, false],
-			[false, false, false, true, true, true, true, true, true],
-			[false, false, false, false, false, true, true, true, true],
+			[true, true, true, true, true, false, false, false, false, false, false],
+			[false, true, true, false, false, true, true, true, true, true, true],
+			[false, true, true, false, false, false, false, true, true, true, true],
+			[true, false, true, true, false, true, true, true, true, true, true],
+			[true, true, false, true, true, true, false, true, true, true, true],
 		];
 	}
 
 	#[DataProvider('dataIndex')]
-	public function testIndex(bool $isAdmin, bool $createActivitiesConfig, bool $createActivities, bool $createNotificationsConfig, bool $createNotifications, bool $sendEmailsConfig, bool $sendEmails, bool $allowCommentsConfig, bool $allowComments): void {
+	public function testIndex(bool $isAdmin, bool $activityEnabled, bool $notificationsEnabled, bool $createActivitiesConfig, bool $createActivities, bool $createNotificationsConfig, bool $createNotifications, bool $sendEmailsConfig, bool $sendEmails, bool $allowCommentsConfig, bool $allowComments): void {
 		$this->manager->method('checkIsAdmin')
 			->willReturn($isAdmin);
 		$this->appConfig->method('getAppValueBool')
@@ -69,8 +75,16 @@ class PageControllerTest extends TestCase {
 				['allow_comments', true, $allowCommentsConfig],
 			]);
 
+		$this->appManager->method('isEnabledForUser')
+			->willReturnMap([
+				['activity', null, $activityEnabled],
+				['notifications', null, $notificationsEnabled],
+			]);
+
 		$calls = [
 			['isAdmin', $isAdmin],
+			['activityEnabled', $activityEnabled],
+			['notificationsEnabled', $notificationsEnabled],
 			['createActivities', $createActivities],
 			['createNotifications', $createNotifications],
 			['sendEmails', $sendEmails],

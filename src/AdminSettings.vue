@@ -13,12 +13,16 @@
 
 		<NcCheckboxRadioSwitch
 			:modelValue="createActivities"
+			:disabled="!activityEnabled"
+			:description="activityEnabled ? null : t('announcementcenter', 'The Activity app is disabled')"
 			type="switch"
 			@update:modelValue="toggleCreateActivities">
 			{{ t('announcementcenter', 'Create activities by default') }}
 		</NcCheckboxRadioSwitch>
 		<NcCheckboxRadioSwitch
 			:modelValue="createNotifications"
+			:disabled="!notificationsEnabled"
+			:description="notificationsEnabled ? null : t('announcementcenter', 'The Notifications app is disabled')"
 			type="switch"
 			@update:modelValue="toggleCreateNotifications">
 			{{ t('announcementcenter', 'Create notifications by default') }}
@@ -58,6 +62,8 @@ export default {
 	data() {
 		return {
 			adminGroups: loadState('announcementcenter', 'admin_groups'),
+			activityEnabled: loadState('announcementcenter', 'activity_enabled'),
+			notificationsEnabled: loadState('announcementcenter', 'notifications_enabled'),
 			createActivities: loadState('announcementcenter', 'create_activities'),
 			createNotifications: loadState('announcementcenter', 'create_notifications'),
 			sendEmails: loadState('announcementcenter', 'send_emails'),

@@ -30,10 +30,10 @@
 			</NcButton>
 
 			<NcActions>
-				<NcActionCheckbox v-model="createActivities" value="1">
+				<NcActionCheckbox v-if="activityEnabled" v-model="createActivities" value="1">
 					{{ t('announcementcenter', 'Create activities') }}
 				</NcActionCheckbox>
-				<NcActionCheckbox v-model="createNotifications" value="1">
+				<NcActionCheckbox v-if="notificationsEnabled" v-model="createNotifications" value="1">
 					{{ t('announcementcenter', 'Create notifications') }}
 				</NcActionCheckbox>
 				<NcActionCheckbox v-model="sendEmails" value="1">
@@ -124,6 +124,8 @@ export default {
 		return {
 			subject: '',
 			message: '',
+			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
+			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
 			createActivities: loadState('announcementcenter', 'createActivities'),
 			createNotifications: loadState('announcementcenter', 'createNotifications'),
 			sendEmails: loadState('announcementcenter', 'sendEmails'),

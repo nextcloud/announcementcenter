@@ -10,6 +10,7 @@ namespace OCA\AnnouncementCenter\Controller;
 
 use OCA\AnnouncementCenter\AppInfo\Application;
 use OCA\AnnouncementCenter\Manager;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -28,6 +29,7 @@ class PageController extends Controller {
 		protected ICommentsManager $commentsManager,
 		protected IInitialState $initialState,
 		protected IAppConfig $appConfig,
+		protected IAppManager $appManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -43,13 +45,23 @@ class PageController extends Controller {
 			'isAdmin',
 			$this->manager->checkIsAdmin()
 		);
+		$activityEnabled = $this->appManager->isEnabledForUser('activity');
+		$notificationsEnabled = $this->appManager->isEnabledForUser('notifications');
+		$this->initialState->provideInitialState(
+			'activityEnabled',
+			$activityEnabled
+		);
+		$this->initialState->provideInitialState(
+			'notificationsEnabled',
+			$notificationsEnabled
+		);
 		$this->initialState->provideInitialState(
 			'createActivities',
-			$this->appConfig->getAppValueBool('create_activities', true)
+			$activityEnabled && $this->appConfig->getAppValueBool('create_activities', true)
 		);
 		$this->initialState->provideInitialState(
 			'createNotifications',
-			$this->appConfig->getAppValueBool('create_notifications', true)
+			$notificationsEnabled && $this->appConfig->getAppValueBool('create_notifications', true)
 		);
 		$this->initialState->provideInitialState(
 			'sendEmails',
