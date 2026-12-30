@@ -48,10 +48,13 @@ class APIController extends OCSController {
 		parent::__construct($appName, $request);
 	}
 
+	/**
+	 * @param ?string $team Only return the announcements published to this team
+	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/announcements')]
-	public function get(int $offset = 0): DataResponse {
-		$announcements = $this->manager->getAnnouncements($offset);
+	public function get(int $offset = 0, ?string $team = null): DataResponse {
+		$announcements = $this->manager->getAnnouncements($offset, team: $team);
 		$data = array_map($this->renderAnnouncement(...), $announcements);
 		return new DataResponse($data);
 	}

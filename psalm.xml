@@ -26,6 +26,7 @@
 	</extraFiles>
 	<stubs>
 		<file name="tests/stubs/oca_circles.php" preloadClasses="true" />
+		<file name="tests/stubs/ocp_teams.php" preloadClasses="true" />
 	</stubs>
 	<issueHandlers>
 		<UndefinedClass>

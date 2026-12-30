@@ -283,6 +283,15 @@ class APIControllerTest extends TestCase {
 		self::assertSame('info', $data['level']);
 	}
 
+	public function testGetOfTeam(): void {
+		$this->manager->expects(self::once())
+			->method('getAnnouncements')
+			->with(5, 7, 't1')
+			->willReturn([]);
+
+		self::assertSame([], $this->getController()->get(5, 't1')->getData());
+	}
+
 	public static function dataGetAuthor(): array {
 		return [
 			'user' => ['author', 'Author A.', 'Author A.'],

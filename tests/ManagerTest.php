@@ -501,6 +501,45 @@ class ManagerTest extends TestCase {
 		self::assertNull($this->manager->getGroupDisplayName('team:gone'));
 	}
 
+	public static function dataGetAnnouncementsOfTeam(): array {
+		return [
+			'member' => ['t1', true],
+			'not a member' => ['t2', false],
+		];
+	}
+
+	#[DataProvider('dataGetAnnouncementsOfTeam')]
+	public function testGetAnnouncementsOfTeam(string $team, bool $isMember): void {
+		$this->setUserGroups(['admin']);
+		$announcement = new Announcement();
+		$this->announcementMapper->expects($isMember ? self::once() : self::never())
+			->method('getAnnouncements')
+			->with(['team:' . $team], 5, 7)
+			->willReturn([$announcement]);
+
+		self::assertSame($isMember ? [$announcement] : [], $this->manager->getAnnouncements(5, team: $team));
+	}
+
+	public function testGetAnnouncementsOfTeamWithoutUser(): void {
+		$this->setUserGroups(null);
+		$this->announcementMapper->expects(self::never())
+			->method('getAnnouncements');
+
+		self::assertSame([], $this->manager->getAnnouncements(team: 't1'));
+	}
+
+	public function testGetTeamsOfAnnouncement(): void {
+		$announcement = new Announcement();
+		$this->announcementMapper->method('getById')
+			->willReturnCallback(static fn (int $id): Announcement => $id === 7 ? $announcement : throw new DoesNotExistException(''));
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->with($announcement)
+			->willReturn(['gid1', 'team:t1', 'team:t2']);
+
+		self::assertSame(['t1', 't2'], $this->manager->getTeamsOfAnnouncement(7));
+		self::assertSame([], $this->manager->getTeamsOfAnnouncement(8));
+	}
+
 	public function testAnnounceUnknownTeam(): void {
 		$this->announcementMapper->expects(self::never())
 			->method('insert');

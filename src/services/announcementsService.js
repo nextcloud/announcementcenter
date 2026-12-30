@@ -10,12 +10,14 @@ import { generateOcsUrl } from '@nextcloud/router'
  * Gets the announcements
  *
  * @param {number} [offset] The last announcement id loaded
+ * @param {string} [team] Only get the announcements published to this team
  * @return {object} The axios response
  */
-async function getAnnouncements(offset) {
+async function getAnnouncements(offset, team) {
 	return axios.get(generateOcsUrl('apps/announcementcenter/api/v1/announcements'), {
 		params: {
 			offset: offset || 0,
+			team: team || undefined,
 		},
 	})
 }

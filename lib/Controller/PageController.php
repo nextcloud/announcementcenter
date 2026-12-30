@@ -42,7 +42,7 @@ class PageController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/')]
-	public function index(int $announcement = 0): TemplateResponse {
+	public function index(int $announcement = 0, string $team = ''): TemplateResponse {
 		$this->initialState->provideInitialState(
 			'isAdmin',
 			$this->manager->checkIsAdmin()
@@ -88,6 +88,10 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState(
 			'teamsEnabled',
 			$this->manager->hasTeamSupport()
+		);
+		$this->initialState->provideInitialState(
+			'team',
+			$team
 		);
 		$this->initialState->provideInitialState(
 			'activeId',

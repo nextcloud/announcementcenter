@@ -352,13 +352,45 @@ class Manager {
 	 * @return string[] Ids of the groups and teams the user is a member of, teams with the {@see self::TEAM_PREFIX}
 	 */
 	protected function getMemberships(IUser $user): array {
-		$this->teamIds[$user->getUID()] ??= array_map(
-			static fn (Team $team): string => self::TEAM_PREFIX . $team->getId(),
-			$this->teamManager->getTeamsForUser($user->getUID()),
-		);
 		// A group with the prefix in its id must not give access to the announcements of a team
 		$groupIds = array_filter($this->groupManager->getUserGroupIds($user), fn (string $gid): bool => $this->getTeamId($gid) === null);
-		return [...$groupIds, ...$this->teamIds[$user->getUID()]];
+		return [...$groupIds, ...$this->getTeamIds($user->getUID())];
+	}
+
+	public function isTeamMember(string $teamId, string $userId): bool {
+		return in_array(self::TEAM_PREFIX . $teamId, $this->getTeamIds($userId), true);
+	}
+
+	/**
+	 * The latest announcements published to the team, without checking
+	 * whether the current user is a member of it
+	 *
+	 * @return list<Announcement>
+	 */
+	public function getTeamAnnouncements(string $teamId, int $limit): array {
+		return $this->announcementMapper->getAnnouncements([self::TEAM_PREFIX . $teamId], 0, $limit);
+	}
+
+	/**
+	 * @return list<string> Ids of the teams the announcement is published to
+	 */
+	public function getTeamsOfAnnouncement(int $id): array {
+		try {
+			$groups = $this->getGroups($this->getAnnouncement($id, true));
+		} catch (AnnouncementDoesNotExistException) {
+			return [];
+		}
+		return array_values(array_filter(array_map($this->getTeamId(...), $groups), is_string(...)));
+	}
+
+	/**
+	 * @return list<string> Ids of the teams the user is a member of, with the {@see self::TEAM_PREFIX}
+	 */
+	protected function getTeamIds(string $userId): array {
+		return $this->teamIds[$userId] ??= array_map(
+			static fn (Team $team): string => self::TEAM_PREFIX . $team->getId(),
+			$this->teamManager->getTeamsForUser($userId),
+		);
 	}
 
 	/**
@@ -496,9 +528,17 @@ class Manager {
 	/**
 	 * @param int $offsetId
 	 * @param int $limit
+	 * @param ?string $team Only return the announcements published to this team, none when the user is not a member of it
 	 * @return list<Announcement>
 	 */
-	public function getAnnouncements(int $offsetId = 0, int $limit = 7): array {
+	public function getAnnouncements(int $offsetId = 0, int $limit = 7, ?string $team = null): array {
+		if ($team !== null) {
+			$userId = $this->userSession->getUser()?->getUID();
+			return $userId !== null && $this->isTeamMember($team, $userId)
+				? $this->announcementMapper->getAnnouncements([self::TEAM_PREFIX . $team], $offsetId, $limit)
+				: [];
+		}
+
 		$userGroups = $this->getUserGroups();
 		if ($this->seesAllAnnouncements($userGroups)) {
 			$userGroups = [];

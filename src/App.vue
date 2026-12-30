@@ -202,7 +202,7 @@ export default {
 
 			this.loading = true
 			try {
-				const response = await getAnnouncements(this.announcements.at(-1)?.id)
+				const response = await getAnnouncements(this.announcements.at(-1)?.id, loadState('announcementcenter', 'team', ''))
 				const announcements = response.data?.ocs?.data || []
 				this.hasMore = announcements.length === PAGE_SIZE
 
