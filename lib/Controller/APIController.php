@@ -65,7 +65,7 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements')]
 	public function add(string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return $this->denied('post an announcement', ['message' => 'Logged in user must be an admin']);
+			return $this->denied('post an announcement', ['message' => 'Logged in user must be an announcer']);
 		}
 		if (!$this->manager->canAnnounceTo($groups)) {
 			return $this->denied('post an announcement to groups they are not a member of', ['error' => $this->l->t('You can only announce to groups you are a member of')]);
@@ -83,7 +83,7 @@ class APIController extends OCSController {
 			);
 		}
 
-		$this->logger->info('Admin ' . $userId . ' posted a new announcement: "' . $announcement->getSubject() . '"');
+		$this->logger->info('Announcer ' . $userId . ' posted a new announcement: "' . $announcement->getSubject() . '"');
 		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementCreated->event('Announcement %s was created for groups %s', [
 			'announcementId' => $announcement->getId(),
 			'groups' => implode(', ', $groups),
@@ -102,7 +102,7 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/announcements/{id}')]
 	public function update(int $id, string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return $this->denied('update announcement ' . $id, ['message' => 'Logged in user must be an admin']);
+			return $this->denied('update announcement ' . $id, ['message' => 'Logged in user must be an announcer']);
 		}
 
 		try {
@@ -128,7 +128,7 @@ class APIController extends OCSController {
 			);
 		}
 
-		$this->logger->info('Admin ' . $this->userSession->getUser()?->getUID() . ' updated announcement: "' . $announcement->getSubject() . '"');
+		$this->logger->info('Announcer ' . $this->userSession->getUser()?->getUID() . ' updated announcement: "' . $announcement->getSubject() . '"');
 		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementUpdated->event('Announcement %s was updated for groups %s, changed: %s, users notified again: %s', [
 			'announcementId' => $id,
 			'groups' => implode(', ', $groups),
@@ -255,7 +255,7 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}')]
 	public function delete(int $id): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return $this->denied('delete announcement ' . $id, ['message' => 'Logged in user must be an admin']);
+			return $this->denied('delete announcement ' . $id, ['message' => 'Logged in user must be an announcer']);
 		}
 
 		try {
@@ -269,7 +269,7 @@ class APIController extends OCSController {
 			$user = $this->userSession->getUser();
 			$userId = $user instanceof IUser ? $user->getUID() : '';
 
-			$this->logger->info('Admin ' . $userId . ' deleted announcement: "' . $announcement->getSubject() . '"');
+			$this->logger->info('Announcer ' . $userId . ' deleted announcement: "' . $announcement->getSubject() . '"');
 			$this->eventDispatcher->dispatchTyped(Operation::AnnouncementDeleted->event('Announcement %s was deleted', [
 				'announcementId' => $id,
 			]));
@@ -283,7 +283,7 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/notifications')]
 	public function removeNotifications(int $id): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return $this->denied('remove the notifications of announcement ' . $id, ['message' => 'Logged in user must be an admin']);
+			return $this->denied('remove the notifications of announcement ' . $id, ['message' => 'Logged in user must be an announcer']);
 		}
 
 		try {
@@ -358,7 +358,7 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/groups')]
 	public function searchGroups(string $search): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return $this->denied('search groups', ['message' => 'Logged in user must be an admin']);
+			return $this->denied('search groups', ['message' => 'Logged in user must be an announcer']);
 		}
 
 		if ($this->manager->isRestrictedToOwnGroups()) {

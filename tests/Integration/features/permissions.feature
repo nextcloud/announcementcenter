@@ -24,12 +24,12 @@ Feature: permissions
     When user "test1" deletes announcement "Updated"
     Then user "admin" sees 1 announcements
     When user "test2" tries to announce "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
 
   Scenario: Administrators outside of the admin groups can not announce
     Given app config "admin_groups" is set to ["posters"]
     When user "admin" tries to announce "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
 
   Scenario: Members of the admin groups can search all groups
     When user "test1" searches groups for "group"
@@ -38,7 +38,7 @@ Feature: permissions
       [{"id":"group1","label":"group1"},{"id":"group2","label":"group2"}]
       """
     When user "test2" tries to search groups for "group"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
 
   Scenario: Restricted posters can only announce to their own groups
     Given app config "restrict_to_own_groups" is set to yes
@@ -141,7 +141,7 @@ Feature: permissions
       | subject | groups |
       | Hello   | []     |
     When user "test2" tries to announce "World"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
 
   Scenario: Announcements of a deleted user are kept without author
     Given app config "restrict_to_own_groups" is set to yes

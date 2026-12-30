@@ -21,15 +21,15 @@ For further information see the [Changelog](https://github.com/nextcloud/announc
 
 ## Audit log
 
-When the `admin_audit` app is enabled, these actions are written to the audit log. On Nextcloud 36 and later each entry carries the operation id.
+When the `admin_audit` app is enabled, these actions are written to the audit log. On Nextcloud 36 and later each entry carries the operation id. Announcers are the members of the groups that are allowed to post announcements.
 
 | Operation | Logged when |
 | --- | --- |
-| `announcementcenter.announcement.created` | An admin posts an announcement (id and target groups) |
+| `announcementcenter.announcement.created` | An announcer posts an announcement (id and target groups) |
 | `announcementcenter.announcement.published` | A scheduled announcement is published by the background job (id and target groups) |
-| `announcementcenter.announcement.updated` | An admin edits an announcement (id, target groups, the changed fields and whether users were notified again) |
-| `announcementcenter.announcement.deleted` | An admin deletes an announcement, or it is deleted by the background job at its deletion time |
-| `announcementcenter.announcement_notifications.deleted` | An admin removes the notifications of an announcement |
+| `announcementcenter.announcement.updated` | An announcer edits an announcement (id, target groups, the changed fields and whether users were notified again) |
+| `announcementcenter.announcement.deleted` | An announcer deletes an announcement, or it is deleted by the background job at its deletion time |
+| `announcementcenter.announcement_notifications.deleted` | An announcer removes the notifications of an announcement |
 | `announcementcenter.request.denied` | A user without the required permission tries to post, edit or delete an announcement, remove its notifications or search groups |
 
 Actions of the `occ` commands and the background job are not performed by a logged in user. Their entries name `occ` or `cron` as actor instead, and `occ announcementcenter:announce` also logs the author it was given.

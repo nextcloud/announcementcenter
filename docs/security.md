@@ -14,7 +14,7 @@ This document describes the rules the Announcement center enforces, who may do w
 | Announcer | Members of the groups in the app config `admin_groups` (default: `admin`) | Administrators, in the settings dialog of the app |
 | Administrator | Members of the `admin` group of the instance | Server |
 
-The code, the log and the API messages call announcers "admin". This is not the same as an administrator of the instance, unless `admin_groups` only contains `admin`.
+An announcer is not an administrator of the instance, unless `admin_groups` only contains `admin`. The config key and some names in the code still say "admin" for announcers.
 
 ## Input validation and limits
 

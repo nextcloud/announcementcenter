@@ -690,7 +690,7 @@ class Manager {
 	}
 
 	/**
-	 * Check if the user is in the admin group
+	 * Check if the user is an announcer, a member of one of the admin_groups
 	 */
 	public function checkIsAdmin(): bool {
 		$user = $this->userSession->getUser();

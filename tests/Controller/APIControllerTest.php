@@ -633,7 +633,7 @@ class APIControllerTest extends TestCase {
 		return [
 			[true, 'gid', [], [], Http::STATUS_OK],
 			[true, 'gid', ['gid1', 'gid2'], [['id' => 'gid1', 'label' => 'gid1-displayname'], ['id' => 'gid2', 'label' => 'gid2-displayname']], Http::STATUS_OK],
-			[false, '', null, ['message' => 'Logged in user must be an admin'], Http::STATUS_FORBIDDEN],
+			[false, '', null, ['message' => 'Logged in user must be an announcer'], Http::STATUS_FORBIDDEN],
 		];
 	}
 

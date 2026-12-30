@@ -82,7 +82,7 @@ Feature: announcements
 
   Scenario: Only admins can announce
     When user "test1" tries to announce "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     When user "anonymous" tries to announce "Hello"
     Then the request fails with 401
     When user "anonymous" tries to list announcements
@@ -144,7 +144,7 @@ Feature: announcements
     Then the request fails with 404
     When user "test1" tries to update announcement "Hello" with
       | subject | Hacked |
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     And user "admin" sees the following announcements
       | subject | level |
       | Hello   | null  |
@@ -220,7 +220,7 @@ Feature: announcements
     Given user "admin" announces "Hello" with
       | notifications | true |
     When user "test1" tries to remove notifications of announcement "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     When user "admin" tries to remove notifications of announcement "UNKNOWN"
     Then the request fails with 404
     And user "admin" sees the following announcements
@@ -231,7 +231,7 @@ Feature: announcements
     Given user "admin" announces "Hello"
     And user "admin" announces "World"
     When user "test1" tries to delete announcement "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     When user "admin" deletes announcement "Hello"
     And user "admin" deletes announcement "UNKNOWN"
     Then user "admin" sees the following announcements
