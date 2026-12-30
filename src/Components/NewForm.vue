@@ -375,7 +375,7 @@ export default {
 		margin-top: calc(2 * var(--default-grid-baseline));
 
 		:deep(.button-vue) {
-			margin-right: 10px;
+			margin-inline-end: 10px;
 		}
 	}
 
