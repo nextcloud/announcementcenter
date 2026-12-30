@@ -17,6 +17,7 @@ use OCA\AnnouncementCenter\Model\NotificationType;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -60,6 +61,7 @@ class APIController extends OCSController {
 	 * @param ?string $level One of {@see Manager::LEVELS}, null for a neutral announcement
 	 */
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 20, period: 3600)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements')]
 	public function add(string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
@@ -96,6 +98,7 @@ class APIController extends OCSController {
 	 * @param ?string $level One of {@see Manager::LEVELS}, null for a neutral announcement
 	 */
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 20, period: 3600)]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/announcements/{id}')]
 	public function update(int $id, string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
@@ -313,12 +316,14 @@ class APIController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 100, period: 3600)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements/{id}/reactions')]
 	public function addReaction(int $id, string $reaction): DataResponse {
 		return $this->react($id, $reaction, true);
 	}
 
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 100, period: 3600)]
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/reactions')]
 	public function deleteReaction(int $id, string $reaction): DataResponse {
 		return $this->react($id, $reaction, false);
