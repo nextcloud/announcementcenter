@@ -367,6 +367,43 @@ class ManagerTest extends TestCase {
 		$this->manager->update($this->getAnnouncementToUpdate(null), ' ', '', [], true, true, 0, 2000);
 	}
 
+	public static function dataUpdateAfterAllGroupsWereDeleted(): array {
+		return [
+			'published, no groups given' => [null, [], 11],
+			'scheduled, no groups given' => [1500, [], 11],
+			'published, everyone chosen' => [null, ['everyone'], null],
+			'scheduled, everyone chosen' => [1500, ['everyone'], null],
+		];
+	}
+
+	#[DataProvider('dataUpdateAfterAllGroupsWereDeleted')]
+	public function testUpdateAfterAllGroupsWereDeleted(?int $scheduleTime, array $groups, ?int $expectedCode): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setScheduleTime($scheduleTime);
+		$announcement->setGroupsEncode(['deleted']);
+		$this->groupManager->method('groupExists')
+			->willReturn(false);
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn([]);
+
+		if ($expectedCode !== null) {
+			$this->announcementMapper->expects(self::never())
+				->method('update');
+			$this->groupMapper->expects(self::never())
+				->method('insert');
+			$this->jobList->expects(self::never())
+				->method('add');
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode($expectedCode);
+		} else {
+			$this->announcementMapper->expects(self::once())
+				->method('update');
+		}
+
+		$this->manager->update($announcement, 'subject', '', $groups, true, true, 7, 1000, $scheduleTime);
+	}
+
 	public function testGetAnnouncementNotExist(): void {
 		$this->announcementMapper->expects(self::once())
 			->method('getById')

@@ -182,6 +182,7 @@ class APIController extends OCSController {
 			8 => $this->l->t('The deletion time is before the publishing time'),
 			9 => $this->l->t('The message is too long'),
 			10 => $this->l->t('Too many people are mentioned'),
+			11 => $this->l->t('The groups of this announcement do not exist anymore, select who should see it'),
 			default => $this->l->t('The subject is too long or empty'),
 		};
 	}
@@ -221,7 +222,7 @@ class APIController extends OCSController {
 			];
 
 			if ($announcement->getScheduleTime()) {
-				$groupIds = $announcement->getGroupsDecode();
+				$groupIds = $announcement->getGroupsDecode() ?: ['everyone'];
 			} else {
 				$groupIds = $this->manager->getGroups($announcement);
 			}

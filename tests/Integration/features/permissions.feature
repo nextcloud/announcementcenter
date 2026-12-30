@@ -140,6 +140,10 @@ Feature: permissions
     And user "admin" sees the following announcements
       | subject | groups |
       | Hello   | []     |
+    When user "admin" tries to update announcement "Hello" with
+      | groups | [] |
+    Then the request fails with 400 and error "The groups of this announcement do not exist anymore, select who should see it"
+    And user "test2" sees no announcements
     When user "test2" tries to announce "World"
     Then the request fails with 403 and error "Logged in user must be an announcer"
 
