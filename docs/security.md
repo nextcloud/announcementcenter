@@ -45,6 +45,7 @@ With the Teams app enabled, an announcement can also be published to teams. A te
 * Members are the users the Teams app reports for the team, including members of teams and groups that are a member of it. Visibility is only given to the teams the Teams app lists for the user, so a user that is only a member through another team is notified, but does not see the announcement.
 * Announcers find teams with the autocomplete of the server, which only returns the teams the Teams app shows to them.
 * Announcers can only announce to teams they are a member of, also when `restrict_to_own_groups` is disabled. Administrators can announce to every team they know the id of. A request for another team is answered with `403`, whether the team exists or not.
+* The owner and the admins of a team can announce to that team without being an announcer, unless an administrator disables `team_owners_announce` (default: on). They can not announce to groups, to everyone or to teams they are only a member or moderator of, also not as administrator of the server. They can see and manage their own announcements and the ones that are only visible to teams they are owner or admin of, including announcements of announcers. The role is checked when an announcement is saved, like the membership of announcers.
 * The name of a team is only returned to announcers the Teams app shows the team to. Other announcers who can manage the announcement get a placeholder instead of the name. They can keep the team when they edit the announcement, but not add it to another one.
 * A group whose id starts with `team:` can not be announced to.
 * When a team is deleted, it is removed from the audience of all announcements like a deleted group.
@@ -95,7 +96,7 @@ Administrators can enable `restrict_to_own_groups` (default: off). Announcers wh
 
 The membership of the announcer is checked when a scheduled announcement is saved, not when it is published. An announcer who leaves a group afterwards still has that announcement published to it.
 
-Creating, editing and deleting announcements does not ask for the password again. Changing `admin_groups` and `restrict_to_own_groups` does.
+Creating, editing and deleting announcements does not ask for the password again. Changing `admin_groups`, `restrict_to_own_groups` and `team_owners_announce` does.
 
 ### Mentions
 
@@ -138,7 +139,7 @@ Sending is done by a background job, so it depends on the background jobs of the
 | Email addresses of the recipients | Not stored, read from the account when the mail is sent | – |
 | Queued jobs (announcement id, notification types, group ids) | Background jobs of the server | – |
 | Number of unread announcements per user | Cache, 5 minutes | – |
-| `admin_groups`, `restrict_to_own_groups` and the feature toggles | App config | Administrators |
+| `admin_groups`, `restrict_to_own_groups`, `team_owners_announce` and the feature toggles | App config | Administrators |
 
 Announcements can contain personal data and internal information. Their confidentiality depends on the groups they are published to and on who is an announcer.
 

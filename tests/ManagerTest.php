@@ -57,7 +57,9 @@ class ManagerTest extends TestCase {
 	protected IAppConfig&MockObject $appConfig;
 	protected ICache&MockObject $unreadCache;
 	protected ITeamManager&MockObject $teamManager;
-	protected Manager $manager;
+	protected Manager&MockObject $manager;
+	/** @var array<string, string> */
+	protected array $managedTeams = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -98,23 +100,29 @@ class ManagerTest extends TestCase {
 		$this->teamManager->method('getTeamsForUser')
 			->willReturnCallback(static fn (string $userId): array => $userId === 'uid' ? [$team] : []);
 
-		$this->manager = new Manager(
-			$this->announcementMapper,
-			$this->groupMapper,
-			$this->reactionMapper,
-			$this->groupManager,
-			$this->userManager,
-			$this->notificationManager,
-			$this->commentsManager,
-			$this->jobList,
-			$this->userSession,
-			$this->notificationType,
-			$this->eventDispatcher,
-			$this->appConfig,
-			$cacheFactory,
-			$this->db,
-			$this->teamManager,
-		);
+		// The teams the user manages are only looked up for users that are not an announcer
+		$this->manager = $this->getMockBuilder(Manager::class)
+			->setConstructorArgs([
+				$this->announcementMapper,
+				$this->groupMapper,
+				$this->reactionMapper,
+				$this->groupManager,
+				$this->userManager,
+				$this->notificationManager,
+				$this->commentsManager,
+				$this->jobList,
+				$this->userSession,
+				$this->notificationType,
+				$this->eventDispatcher,
+				$this->appConfig,
+				$cacheFactory,
+				$this->db,
+				$this->teamManager,
+			])
+			->onlyMethods(['loadManagedTeams'])
+			->getMock();
+		$this->manager->method('loadManagedTeams')
+			->willReturnCallback(fn (): array => $this->managedTeams);
 
 		$query = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
 		$query->delete('announcements')->executeStatement();
@@ -1009,12 +1017,71 @@ class ManagerTest extends TestCase {
 		$this->appConfig->method('getAppValueBool')
 			->with('restrict_to_own_groups')
 			->willReturn($restrict);
+		$this->appConfig->method('getAppValueArray')
+			->willReturn(['admin']);
 		$this->setUserGroups($userGroups);
+		$this->groupManager->method('isInGroup')
+			->willReturn(true);
 		$this->groupManager->method('isAdmin')
 			->with('uid')
 			->willReturn($isAdmin);
 
 		self::assertSame($expected, $this->manager->canAnnounceTo($groups, $currentGroups));
+	}
+
+	public static function dataTeamOwner(): array {
+		return [
+			'owned team' => [true, ['t1' => 'Team One'], ['team:t1'], true],
+			'team the user is only a member of' => [true, [], ['team:t1'], false],
+			'also a group' => [true, ['t1' => 'Team One'], ['team:t1', 'gid1'], false],
+			'everyone' => [true, ['t1' => 'Team One'], [], false],
+			'team owners are not allowed to announce' => [false, ['t1' => 'Team One'], ['team:t1'], false],
+			'server admin that is not an announcer' => [true, ['t1' => 'Team One'], ['team:t2'], false, true],
+		];
+	}
+
+	/**
+	 * A user that is not an announcer, as server admin they are also not restricted by `restrict_to_own_groups`
+	 */
+	protected function setTeamOwner(bool $enabled, array $managedTeams, bool $isServerAdmin = false): void {
+		$this->managedTeams = $managedTeams;
+		$this->appConfig->method('getAppValueBool')
+			->willReturnMap([
+				['team_owners_announce', true, $enabled],
+				['restrict_to_own_groups', false, false],
+			]);
+		$this->appConfig->method('getAppValueArray')
+			->willReturn(['admin']);
+		$this->setUserGroups(['gid1']);
+		$this->groupManager->method('isInGroup')
+			->willReturn(false);
+		$this->groupManager->method('isAdmin')
+			->willReturn($isServerAdmin);
+	}
+
+	#[DataProvider('dataTeamOwner')]
+	public function testCanAnnounceToAsTeamOwner(bool $enabled, array $managedTeams, array $groups, bool $expected, bool $isServerAdmin = false): void {
+		$this->setTeamOwner($enabled, $managedTeams, $isServerAdmin);
+
+		self::assertSame($enabled && $managedTeams !== [], $this->manager->canAnnounce());
+		self::assertSame($expected, $this->manager->canAnnounceTo($groups));
+	}
+
+	#[DataProvider('dataTeamOwner')]
+	public function testCanManageAsTeamOwner(bool $enabled, array $managedTeams, array $groups, bool $expected, bool $isServerAdmin = false): void {
+		$announcement = $this->mockReactableAnnouncement(true, $groups === [] ? ['everyone'] : $groups);
+		$announcement->setUser('other');
+		$this->setTeamOwner($enabled, $managedTeams, $isServerAdmin);
+
+		self::assertSame($expected, $this->manager->canManage($announcement));
+	}
+
+	public function testCanManageOwnAnnouncementAsTeamOwner(): void {
+		$announcement = $this->mockReactableAnnouncement(true, ['team:t2']);
+		$announcement->setUser('uid');
+		$this->setTeamOwner(true, ['t1' => 'Team One']);
+
+		self::assertTrue($this->manager->canManage($announcement));
 	}
 
 	public static function dataGetAnnouncementRestrictedToOwnGroups(): array {

@@ -11,6 +11,39 @@ namespace OCA\Circles\Model {
 	class Circle {
 		public function getSingleId(): string {
 		}
+
+		public function getDisplayName(): string {
+		}
+	}
+
+	class FederatedUser {
+	}
+}
+
+namespace OCA\Circles\Model\Probes {
+	class CircleProbe {
+		public function mustBeAdmin(): self {
+		}
+	}
+}
+
+namespace OCA\Circles {
+	use OCA\Circles\Model\Circle;
+	use OCA\Circles\Model\FederatedUser;
+	use OCA\Circles\Model\Probes\CircleProbe;
+
+	class CirclesManager {
+		public function getLocalFederatedUser(string $userId): FederatedUser {
+		}
+
+		public function startSession(?FederatedUser $federatedUser = null): void {
+		}
+
+		/**
+		 * @return list<Circle>
+		 */
+		public function probeCircles(?CircleProbe $circleProbe = null): array {
+		}
 	}
 }
 

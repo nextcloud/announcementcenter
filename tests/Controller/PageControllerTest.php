@@ -76,6 +76,10 @@ class PageControllerTest extends TestCase {
 	public function testIndex(bool $isAdmin, bool $activityEnabled, bool $notificationsEnabled, bool $createActivitiesConfig, bool $createActivities, bool $createNotificationsConfig, bool $createNotifications, bool $sendEmailsConfig, bool $sendEmails, bool $allowCommentsConfig, bool $allowComments, bool $isServerAdmin): void {
 		$this->manager->method('checkIsAdmin')
 			->willReturn($isAdmin);
+		$this->manager->method('canAnnounce')
+			->willReturn($isAdmin);
+		$this->manager->method('getManagedTeams')
+			->willReturn([]);
 		$this->manager->method('isRestrictedToOwnGroups')
 			->willReturn(!$isServerAdmin);
 		$this->appConfig->method('getAppValueBool')
@@ -86,6 +90,7 @@ class PageControllerTest extends TestCase {
 				['allow_comments', true, $allowCommentsConfig],
 				['allow_reactions', true, !$allowCommentsConfig],
 				['restrict_to_own_groups', false, true],
+				['team_owners_announce', true, false],
 			]);
 
 		$this->appManager->method('isEnabledForUser')
@@ -122,11 +127,15 @@ class PageControllerTest extends TestCase {
 			['teamsEnabled', false],
 			['team', ''],
 			['teamName', ''],
-			['activeId', 0],
 		];
+		if (!$isAdmin) {
+			$calls[] = ['managedTeams', []];
+		}
+		$calls[] = ['activeId', 0];
 		if ($isServerAdmin) {
 			$calls[] = ['adminGroups', ['admin', 'editors']];
 			$calls[] = ['restrictToOwnGroups', true];
+			$calls[] = ['teamOwnersAnnounce', false];
 			$calls[] = ['userGroups', ['admin']];
 		}
 		$this->initialState->method('provideInitialState')
@@ -143,10 +152,23 @@ class PageControllerTest extends TestCase {
 		self::assertSame('main', $response->getTemplateName());
 	}
 
-	public function testIndexOfTeam(): void {
+	public static function dataIndexOfTeam(): array {
+		return [
+			'can announce to the team' => [true, 'Team One'],
+			'can not announce to the team' => [false, ''],
+		];
+	}
+
+	#[DataProvider('dataIndexOfTeam')]
+	public function testIndexOfTeam(bool $canAnnounceTo, string $teamName): void {
+		$this->manager->method('canAnnounceTo')
+			->with(['team:t1'])
+			->willReturn($canAnnounceTo);
 		$this->manager->method('getGroupDisplayName')
 			->with('team:t1')
 			->willReturn('Team One');
+		$this->manager->method('getManagedTeams')
+			->willReturn([['id' => 'team:t1', 'label' => 'Team One']]);
 		$states = [];
 		$this->initialState->method('provideInitialState')
 			->willReturnCallback(static function (string $key, mixed $value) use (&$states): void {
@@ -156,7 +178,8 @@ class PageControllerTest extends TestCase {
 		$this->getController()->index(0, 't1');
 
 		self::assertSame('t1', $states['team']);
-		self::assertSame('Team One', $states['teamName']);
+		self::assertSame($teamName, $states['teamName']);
+		self::assertSame([['id' => 'team:t1', 'label' => 'Team One']], $states['managedTeams']);
 	}
 
 	public function testIndexDoesNotMarkNotificationAsRead(): void {

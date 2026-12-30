@@ -45,7 +45,7 @@ class PageController extends Controller {
 	public function index(int $announcement = 0, string $team = ''): TemplateResponse {
 		$this->initialState->provideInitialState(
 			'isAdmin',
-			$this->manager->checkIsAdmin()
+			$this->manager->canAnnounce()
 		);
 		$activityEnabled = $this->appManager->isEnabledForUser('activity');
 		$notificationsEnabled = $this->appManager->isEnabledForUser('notifications');
@@ -95,8 +95,14 @@ class PageController extends Controller {
 		);
 		$this->initialState->provideInitialState(
 			'teamName',
-			$team !== '' ? (string)$this->manager->getGroupDisplayName(Manager::TEAM_PREFIX . $team) : ''
+			$team !== '' && $this->manager->canAnnounceTo([Manager::TEAM_PREFIX . $team]) ? (string)$this->manager->getGroupDisplayName(Manager::TEAM_PREFIX . $team) : ''
 		);
+		if (!$this->manager->checkIsAdmin()) {
+			$this->initialState->provideInitialState(
+				'managedTeams',
+				$this->manager->getManagedTeams()
+			);
+		}
 		$this->initialState->provideInitialState(
 			'activeId',
 			$announcement
@@ -110,6 +116,10 @@ class PageController extends Controller {
 			$this->initialState->provideInitialState(
 				'restrictToOwnGroups',
 				$this->appConfig->getAppValueBool('restrict_to_own_groups')
+			);
+			$this->initialState->provideInitialState(
+				'teamOwnersAnnounce',
+				$this->appConfig->getAppValueBool('team_owners_announce', true)
 			);
 			$this->initialState->provideInitialState(
 				'userGroups',

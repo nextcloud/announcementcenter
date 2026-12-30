@@ -207,6 +207,8 @@ export default {
 
 			groupOptions: [],
 			teamsEnabled: loadState('announcementcenter', 'teamsEnabled', false),
+			// Only set for team owners and admins that are not an announcer
+			managedTeams: loadState('announcementcenter', 'managedTeams', null),
 			scheduleTime: announcement?.schedule_time ? new Date(announcement.schedule_time * 1000) : null,
 			deleteTime: announcement?.delete_time ? new Date(announcement.delete_time * 1000) : null,
 			notify: false,
@@ -289,6 +291,10 @@ export default {
 		},
 
 		async searchGroups(search) {
+			if (this.managedTeams) {
+				this.groupOptions = this.managedTeams.filter(({ label }) => label.toLowerCase().includes(search.toLowerCase()))
+				return
+			}
 			const [groups, teams] = await Promise.all([
 				searchGroups(search),
 				// Announcing to groups keeps working when the team search fails

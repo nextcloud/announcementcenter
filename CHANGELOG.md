@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 - Announce to teams and show the announcements of a team in the Teams app
   [#89](https://github.com/nextcloud/announcementcenter/issues/89)
+- Team owners and admins can announce to their own teams, can be disabled by administrators
 
 ### Changed
 - Require Nextcloud 36+

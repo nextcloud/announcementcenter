@@ -18,6 +18,8 @@ use OCA\AnnouncementCenter\Model\Group;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Model\ReactionMapper;
+use OCA\Circles\CirclesManager;
+use OCA\Circles\Model\Probes\CircleProbe;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Services\IAppConfig;
@@ -34,6 +36,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\RichObjectStrings\IValidator;
+use OCP\Server;
 use OCP\Teams\ITeamManager;
 use OCP\Teams\Team;
 
@@ -77,6 +80,8 @@ class Manager {
 
 	/** @var array<string, list<string>> Prefixed ids of the teams of a user */
 	protected array $teamIds = [];
+	/** @var array<string, list<array{id: string, label: string}>> */
+	protected array $managedTeams = [];
 
 	public function __construct(
 		protected AnnouncementMapper $announcementMapper,
@@ -834,10 +839,56 @@ class Manager {
 	}
 
 	/**
+	 * Whether the user can post announcements: announcers, and
+	 * the owners and admins of teams that are allowed to announce to their teams
+	 */
+	public function canAnnounce(): bool {
+		return $this->checkIsAdmin() || $this->getManagedTeams() !== [];
+	}
+
+	/**
+	 * @return list<array{id: string, label: string}> The teams the current user is owner or admin of, their ids with
+	 *                                                the {@see self::TEAM_PREFIX}, none when team
+	 *                                                owners and admins are not allowed to announce to their teams
+	 */
+	public function getManagedTeams(): array {
+		$user = $this->userSession->getUser();
+		if (!$user instanceof IUser || !$this->hasTeamSupport() || !$this->appConfig->getAppValueBool('team_owners_announce', true)) {
+			return [];
+		}
+		if (!isset($this->managedTeams[$user->getUID()])) {
+			$teams = $this->loadManagedTeams($user->getUID());
+			$this->managedTeams[$user->getUID()] = array_map(
+				static fn (string $id, string $name): array => ['id' => self::TEAM_PREFIX . $id, 'label' => $name],
+				array_map(strval(...), array_keys($teams)),
+				array_values($teams),
+			);
+		}
+		return $this->managedTeams[$user->getUID()];
+	}
+
+	/**
+	 * @return array<string, string> Names of the teams the user is owner or admin of, by the id of the team
+	 */
+	protected function loadManagedTeams(string $userId): array {
+		$circlesManager = Server::get(CirclesManager::class);
+		$circlesManager->startSession($circlesManager->getLocalFederatedUser($userId));
+		$teams = [];
+		foreach ($circlesManager->probeCircles((new CircleProbe())->mustBeAdmin()) as $circle) {
+			$teams[$circle->getSingleId()] = $circle->getDisplayName();
+		}
+		return $teams;
+	}
+
+	/**
 	 * Whether the user can only announce to, and manage the announcements of,
-	 * groups they are a member of. Never the case for administrators.
+	 * groups they are a member of. Never the case for administrators that are
+	 * an announcer, always the case for team owners and admins that are not an announcer.
 	 */
 	public function isRestrictedToOwnGroups(): bool {
+		if (!$this->checkIsAdmin()) {
+			return true;
+		}
 		$user = $this->userSession->getUser();
 		return $this->appConfig->getAppValueBool('restrict_to_own_groups')
 			&& !($user instanceof IUser && $this->groupManager->isAdmin($user->getUID()));
@@ -845,14 +896,19 @@ class Manager {
 
 	/**
 	 * Teams are only known to their members, so apart from administrators
-	 * everyone can only announce to their own teams
+	 * everyone can only announce to their own teams. Team owners and admins
+	 * that are not an announcer can only announce to the teams they manage.
 	 *
 	 * @param string[] $groups
 	 * @param array $currentGroups Groups of the announcement that is edited, its teams can be kept
 	 */
 	public function canAnnounceTo(array $groups, array $currentGroups = []): bool {
 		$user = $this->userSession->getUser();
-		$memberships = $user instanceof IUser ? $this->getMemberships($user) : [];
+		$memberships = match (true) {
+			!$user instanceof IUser => [],
+			$this->checkIsAdmin() => $this->getMemberships($user),
+			default => array_column($this->getManagedTeams(), 'id'),
+		};
 		if (!$this->isRestrictedToOwnGroups()) {
 			if ($user instanceof IUser && $this->groupManager->isAdmin($user->getUID())) {
 				return true;
@@ -873,7 +929,7 @@ class Manager {
 	 * announcements and the ones only visible to groups they are a member of.
 	 */
 	public function canManage(Announcement $announcement): bool {
-		if (!$this->checkIsAdmin()) {
+		if (!$this->canAnnounce()) {
 			return false;
 		}
 
@@ -895,7 +951,7 @@ class Manager {
 	 * access to their own announcements that are not published to a group yet
 	 */
 	protected function getOwnGroupsAuthor(): ?string {
-		return $this->isRestrictedToOwnGroups() && $this->checkIsAdmin()
+		return $this->isRestrictedToOwnGroups() && $this->canAnnounce()
 			? $this->userSession->getUser()?->getUID()
 			: null;
 	}
