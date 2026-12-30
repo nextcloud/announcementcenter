@@ -7,9 +7,11 @@
 
 namespace OCA\AnnouncementCenter\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
@@ -25,6 +27,7 @@ class Announce extends Command {
 		protected Manager $manager,
 		protected NotificationType $notificationType,
 		protected LoggerInterface $logger,
+		protected IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct();
 	}
@@ -174,6 +177,12 @@ class Announce extends Command {
 		}
 
 		$this->logger->info('Admin ' . $user . ' posted a new announcement: "' . $result->getSubject() . '" over CLI');
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementCreated->event('Announcement %s was created for groups %s with author %s by %s', [
+			'announcementId' => $result->getId(),
+			'groups' => implode(', ', $groups),
+			'author' => $user,
+			'actor' => 'occ',
+		]));
 		return 0;
 	}
 

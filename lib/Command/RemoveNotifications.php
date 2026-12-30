@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
+use OCP\EventDispatcher\IEventDispatcher;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -21,6 +23,7 @@ class RemoveNotifications extends Command {
 	public function __construct(
 		protected Manager $manager,
 		protected LoggerInterface $logger,
+		protected IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct();
 	}
@@ -55,6 +58,10 @@ class RemoveNotifications extends Command {
 		}
 		$output->writeln('Successfully removed notifications from accouncement #' . $removeNotId);
 		$this->logger->info('Admin removed notifications from announcement #' . $removeNotId . ' over CLI');
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementNotificationsDeleted->event('Notifications of announcement %s were removed by %s', [
+			'announcementId' => $removeNotId,
+			'actor' => 'occ',
+		]));
 		return 0;
 	}
 }

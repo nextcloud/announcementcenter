@@ -8,10 +8,14 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Tests\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Command\AnnouncementDelete;
 use OCA\AnnouncementCenter\Manager;
+use OCA\AnnouncementCenter\Tests\AuditLog\OperationTest;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
@@ -21,6 +25,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 class AnnouncementDeleteTest extends TestCase {
 	protected Manager&MockObject $manager;
 	protected LoggerInterface&MockObject $logger;
+	protected IEventDispatcher&MockObject $eventDispatcher;
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $auditEvents = [];
 	protected Command $deleteCommand;
 	protected InputInterface&MockObject $input;
 	protected OutputInterface&MockObject $output;
@@ -30,6 +37,12 @@ class AnnouncementDeleteTest extends TestCase {
 
 		$this->manager = $this->createMock(Manager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->auditEvents = [];
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (object $event): void {
+				$this->auditEvents[] = $event;
+			});
 
 		$methods = [
 			'getFirstArgument',
@@ -61,6 +74,7 @@ class AnnouncementDeleteTest extends TestCase {
 		$this->deleteCommand = new AnnouncementDelete(
 			$this->manager,
 			$this->logger,
+			$this->eventDispatcher,
 		);
 	}
 
@@ -75,6 +89,9 @@ class AnnouncementDeleteTest extends TestCase {
 			->method('writeln');
 		$result = self::invokePrivate($this->deleteCommand, 'execute', [$this->input, $this->output]);
 		self::assertEquals(0, $result);
+		self::assertCount(1, $this->auditEvents);
+		self::assertSame(['announcementId' => 42, 'actor' => 'occ'], $this->auditEvents[0]->getParameters());
+		OperationTest::assertOperation(Operation::AnnouncementDeleted, $this->auditEvents[0]);
 	}
 
 	public function testDeleteInvalidId(): void {

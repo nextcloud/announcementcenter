@@ -8,13 +8,17 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Tests\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Command\Announce;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\NotificationType;
+use OCA\AnnouncementCenter\Tests\AuditLog\OperationTest;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -28,6 +32,9 @@ class AnnounceTest extends TestCase {
 	protected Manager&MockObject $manager;
 	protected NotificationType $notificationType;
 	protected LoggerInterface&MockObject $logger;
+	protected IEventDispatcher&MockObject $eventDispatcher;
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $auditEvents = [];
 	protected InputInterface&MockObject $input;
 	protected OutputInterface&MockObject $output;
 	protected Command $announceCommand;
@@ -41,6 +48,12 @@ class AnnounceTest extends TestCase {
 		$this->manager = $this->createMock(Manager::class);
 		$this->notificationType = new NotificationType();
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->auditEvents = [];
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (object $event): void {
+				$this->auditEvents[] = $event;
+			});
 
 		$methods = [
 			'getFirstArgument',
@@ -75,6 +88,7 @@ class AnnounceTest extends TestCase {
 			$this->manager,
 			$this->notificationType,
 			$this->logger,
+			$this->eventDispatcher,
 		);
 	}
 
@@ -148,6 +162,12 @@ class AnnounceTest extends TestCase {
 			->method('writeln');
 		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
 		self::assertEquals(0, $result);
+		self::assertCount(1, $this->auditEvents);
+		$parameters = $this->auditEvents[0]->getParameters();
+		self::assertSame(implode(', ', $group ?? ['everyone']), $parameters['groups']);
+		self::assertSame($user, $parameters['author']);
+		self::assertSame('occ', $parameters['actor']);
+		OperationTest::assertOperation(Operation::AnnouncementCreated, $this->auditEvents[0]);
 	}
 
 	#[DataProvider('dataException')]
@@ -161,6 +181,7 @@ class AnnounceTest extends TestCase {
 			->willReturn(10);
 
 		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
+		self::assertSame([], $this->auditEvents);
 		self::assertequals(true, $result > 0);
 	}
 

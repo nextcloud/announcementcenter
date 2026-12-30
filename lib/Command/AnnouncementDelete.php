@@ -7,8 +7,10 @@
 
 namespace OCA\AnnouncementCenter\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Manager;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\EventDispatcher\IEventDispatcher;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -19,6 +21,7 @@ class AnnouncementDelete extends Command {
 	public function __construct(
 		protected Manager $manager,
 		protected LoggerInterface $logger,
+		protected IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct();
 	}
@@ -52,6 +55,10 @@ class AnnouncementDelete extends Command {
 		}
 		$output->writeln('Successfully deleted #' . $deleteId);
 		$this->logger->info('Admin deleted announcement #' . $deleteId . ' over CLI');
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementDeleted->event('Announcement %s was deleted by %s', [
+			'announcementId' => $deleteId,
+			'actor' => 'occ',
+		]));
 		return 0;
 	}
 }
