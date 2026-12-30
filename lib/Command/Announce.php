@@ -108,7 +108,7 @@ class Announce extends Command {
 				'group',
 				'g',
 				InputOption::VALUE_OPTIONAL | InputOption::VALUE_IS_ARRAY,
-				'Group to set send announcement to (default "everyone", multiple allowed)',
+				'Group, or team as "team:<id>", to set send announcement to (default "everyone", multiple allowed)',
 				['everyone'],
 			);
 	}

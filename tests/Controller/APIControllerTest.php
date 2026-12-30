@@ -266,11 +266,18 @@ class APIControllerTest extends TestCase {
 			->with($announcement)
 			->willReturn($canManage);
 		$this->manager->method('getGroups')
-			->willReturn(['everyone']);
+			->willReturn(['everyone', 'gid1', 'deleted', 'team:t1', 'team:t2']);
+		$this->manager->method('getGroupDisplayName')
+			->willReturnMap([['gid1', 'Group One'], ['deleted', null], ['team:t1', 'Team One'], ['team:t2', '']]);
 
 		$data = $this->getController()->get()->getData()[0];
 
-		self::assertSame($canManage ? [['id' => 'everyone', 'name' => 'everyone']] : null, $data['groups']);
+		self::assertSame($canManage ? [
+			['id' => 'everyone', 'name' => 'everyone'],
+			['id' => 'gid1', 'name' => 'Group One'],
+			['id' => 'team:t1', 'name' => 'Team One'],
+			['id' => 'team:t2', 'name' => 'Team you are not a member of'],
+		] : null, $data['groups']);
 		self::assertSame($canManage, array_key_exists('notifications', $data));
 		self::assertSame($canManage, array_key_exists('schedule_time', $data));
 		self::assertSame('info', $data['level']);
@@ -453,8 +460,10 @@ class APIControllerTest extends TestCase {
 		}
 		$this->manager->method('canManage')
 			->willReturn($canManage);
+		$this->manager->method('getGroups')
+			->willReturn(['team:t2']);
 		$this->manager->method('canAnnounceTo')
-			->with(['gid1', 'gid2'])
+			->with(['gid1', 'gid2'], ['team:t2'])
 			->willReturn($canAnnounceTo);
 		$this->notificationType->method('setNotificationTypes')
 			->with(true, false, true)

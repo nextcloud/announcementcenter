@@ -50,6 +50,23 @@ async function searchGroups(search) {
 }
 
 /**
+ * Get the teams for posting an announcement
+ *
+ * @param {string} [search] Search term to autocomplete a team
+ * @return {object} The axios response
+ */
+async function searchTeams(search) {
+	return axios.get(generateOcsUrl('core/autocomplete/get'), {
+		params: {
+			search: search || '',
+			itemType: 'announcement',
+			// IShare::TYPE_CIRCLE
+			shareTypes: [7],
+		},
+	})
+}
+
+/**
  * Post an announcement
  *
  * @param {string} subject Short title of the announcement
@@ -169,6 +186,7 @@ export {
 	postAnnouncement,
 	removeNotifications,
 	searchGroups,
+	searchTeams,
 	searchUsers,
 	updateAnnouncement,
 }

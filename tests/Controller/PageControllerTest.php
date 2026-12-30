@@ -119,6 +119,7 @@ class PageControllerTest extends TestCase {
 			['allowReactions', !$allowComments],
 			['availableReactions', ['👍', '👎', '😄', '🎉', '😕', '❤️', '🚀', '👀']],
 			['groupRequired', !$isServerAdmin],
+			['teamsEnabled', false],
 			['activeId', 0],
 		];
 		if ($isServerAdmin) {

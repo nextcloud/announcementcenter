@@ -18,6 +18,8 @@ All notable changes to this project will be documented in this file.
   [#654](https://github.com/nextcloud/announcementcenter/issues/654)
   [#104](https://github.com/nextcloud/announcementcenter/issues/104)
 - Highlight the subject of an announcement as info, success, warning or error
+- Announce to teams, requires Nextcloud 36
+  [#89](https://github.com/nextcloud/announcementcenter/issues/89)
 - Mention users in announcements
 - Link picker and emoji autocompletion when writing an announcement
 - Write an entry to the audit log when announcements are posted, edited or deleted

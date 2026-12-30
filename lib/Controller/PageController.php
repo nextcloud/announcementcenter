@@ -86,6 +86,10 @@ class PageController extends Controller {
 			$this->manager->isRestrictedToOwnGroups()
 		);
 		$this->initialState->provideInitialState(
+			'teamsEnabled',
+			$this->manager->hasTeamSupport()
+		);
+		$this->initialState->provideInitialState(
 			'activeId',
 			$announcement
 		);

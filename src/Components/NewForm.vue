@@ -129,6 +129,7 @@ import defaults from '../defaults.js'
 import {
 	postAnnouncement,
 	searchGroups,
+	searchTeams,
 	searchUsers,
 	updateAnnouncement,
 } from '../services/announcementsService.js'
@@ -203,6 +204,7 @@ export default {
 				.map(({ id, name }) => ({ id, label: name })),
 
 			groupOptions: [],
+			teamsEnabled: loadState('announcementcenter', 'teamsEnabled', false),
 			scheduleTime: announcement?.schedule_time ? new Date(announcement.schedule_time * 1000) : null,
 			deleteTime: announcement?.delete_time ? new Date(announcement.delete_time * 1000) : null,
 			notify: false,
@@ -277,10 +279,15 @@ export default {
 		},
 
 		async searchGroups(search) {
-			const response = await searchGroups(search)
+			const [groups, teams] = await Promise.all([
+				searchGroups(search),
+				// Announcing to groups keeps working when the team search fails
+				this.teamsEnabled ? searchTeams(search).catch(() => null) : null,
+			])
 			this.groupOptions = [
 				...(this.everyoneSelectable ? [{ id: 'everyone', label: t('announcementcenter', 'Everyone') }] : []),
-				...response.data.ocs.data,
+				...groups.data.ocs.data,
+				...(teams?.data.ocs.data ?? []).map(({ id, label }) => ({ id: 'team:' + id, label })),
 			]
 		},
 

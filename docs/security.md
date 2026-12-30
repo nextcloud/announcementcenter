@@ -25,7 +25,7 @@ All rules are enforced on the server, for the API and for `occ announcementcente
 | Subject | Required, surrounding whitespace is removed, at most 512 bytes. Line breaks are shown as spaces |
 | Message | Optional markdown, surrounding whitespace is removed, at most 32 000 characters and 50 mentions |
 | Plain text message | Generated on the server from the message, it is used for emails and can not be sent by the client |
-| Groups | A list of ids of existing groups, or `everyone`. An empty list means everyone. The list is limited to 4 000 characters in its JSON form |
+| Groups | A list of ids of existing groups, of existing teams as `team:<id>`, or `everyone`. An empty list means everyone. The list is limited to 4 000 characters in its JSON form |
 | Level | Empty or one of `info`, `success`, `warning`, `error` |
 | Publishing time | Unix timestamp, not in the past |
 | Deletion time | Unix timestamp, not in the past and not before the publishing time |
@@ -37,6 +37,18 @@ Further rules:
 * A time that is not changed by an edit is not checked again, so an announcement can still be edited when its time has passed.
 * When none of the groups of a scheduled announcement exists anymore at its publishing time, it is not published. It stays scheduled and an error is logged.
 * A request that breaks a rule is answered with `400`, a request without the needed permission with `403`, a request for an announcement the user can not see with `404`, and a request above a limit with `429`. Two requests answer `200` without revealing whether the announcement exists: deleting an announcement that does not exist, and marking the own notification of an announcement as read.
+
+### Teams
+
+With Nextcloud 36 and later and the Teams app enabled, an announcement can also be published to teams. A team is handled like a group, its id is prefixed with `team:` wherever groups are given, stored or logged.
+
+* Members are the users the Teams app reports for the team, including members of teams and groups that are a member of it. Visibility is only given to the teams the Teams app lists for the user, so a user that is only a member through another team is notified, but does not see the announcement.
+* Announcers find teams with the autocomplete of the server, which only returns the teams the Teams app shows to them.
+* Announcers can only announce to teams they are a member of, also when `restrict_to_own_groups` is disabled. Administrators can announce to every team they know the id of. A request for another team is answered with `403`, whether the team exists or not.
+* The name of a team is only returned to announcers the Teams app shows the team to. Other announcers who can manage the announcement get a placeholder instead of the name. They can keep the team when they edit the announcement, but not add it to another one.
+* A group whose id starts with `team:` can not be announced to.
+* When a team is deleted, it is removed from the audience of all announcements like a deleted group.
+* When the Teams app is disabled, announcements that were only published to teams are visible to nobody. Their teams are kept and work again when the app is enabled.
 
 Limits per user:
 

@@ -12,6 +12,8 @@ use OCA\AnnouncementCenter\Listener\GroupDeletedListener;
 use OCA\AnnouncementCenter\Model\AnnouncementMapper;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Tests\TestCase;
+use OCA\Circles\Events\CircleDestroyedEvent;
+use OCA\Circles\Model\Circle;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\IGroup;
@@ -68,5 +70,26 @@ class GroupDeletedListenerTest extends TestCase {
 			->with('admin_groups');
 
 		$this->listener->handle(new GroupDeletedEvent($group));
+	}
+
+	public function testHandleDeletedTeam(): void {
+		if (!class_exists(CircleDestroyedEvent::class)) {
+			self::markTestSkipped('Teams app is not available');
+		}
+		$circle = $this->createMock(Circle::class);
+		$circle->method('getSingleId')->willReturn('t1');
+		$event = $this->createMock(CircleDestroyedEvent::class);
+		$event->method('getCircle')->willReturn($circle);
+
+		$this->groupMapper->expects(self::once())
+			->method('deleteForGroup')
+			->with('team:t1');
+		$this->announcementMapper->expects(self::once())
+			->method('removeGroupFromScheduled')
+			->with('team:t1');
+		$this->appConfig->method('getAppValueArray')
+			->willReturn(['admin']);
+
+		$this->listener->handle($event);
 	}
 }

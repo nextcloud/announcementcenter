@@ -24,6 +24,9 @@
 		<directory name="vendor" />
 		<directory name="vendor-bin" />
 	</extraFiles>
+	<stubs>
+		<file name="tests/stubs/oca_circles.php" preloadClasses="true" />
+	</stubs>
 	<issueHandlers>
 		<UndefinedClass>
 			<errorLevel type="suppress">

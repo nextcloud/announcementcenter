@@ -404,36 +404,28 @@ export default {
 				return t('announcementcenter', 'not visible to anyone, the groups do not exist anymore')
 			}
 
+			// The strings are spelled out per case, so they can be extracted for translation
+			const options = [undefined, { escape: false, sanitize: false }]
+			const teams = this.groups.filter(({ id }) => id.startsWith('team:')).length
+			const firstIsTeam = this.groups[0].id.startsWith('team:')
 			if (this.groups.length === 1) {
-				return t(
-					'announcementcenter',
-					'visible to group {name}',
-					this.groups[0],
-					undefined,
-					{ escape: false, sanitize: false },
-				)
+				return firstIsTeam
+					? t('announcementcenter', 'visible to team {name}', this.groups[0], ...options)
+					: t('announcementcenter', 'visible to group {name}', this.groups[0], ...options)
 			}
 			if (this.groups.length === 2) {
-				return t(
-					'announcementcenter',
-					'visible to groups {name1} and {name2}',
-					{
-						name1: this.groups[0].name,
-						name2: this.groups[1].name,
-					},
-					undefined,
-					{ escape: false, sanitize: false },
-				)
+				const names = { name1: this.groups[0].name, name2: this.groups[1].name }
+				if (teams === 2) {
+					return t('announcementcenter', 'visible to teams {name1} and {name2}', names, ...options)
+				}
+				return teams === 1
+					? t('announcementcenter', 'visible to {name1} and {name2}', names, ...options)
+					: t('announcementcenter', 'visible to groups {name1} and {name2}', names, ...options)
 			}
-			return n(
-				'announcementcenter',
-				'visible to group {name} and %n more',
-				'visible to group {name} and %n more',
-				this.groups.length - 1,
-				this.groups[0],
-				undefined,
-				{ escape: false, sanitize: false },
-			)
+			const more = this.groups.length - 1
+			return firstIsTeam
+				? n('announcementcenter', 'visible to team {name} and %n more', 'visible to team {name} and %n more', more, this.groups[0], ...options)
+				: n('announcementcenter', 'visible to group {name} and %n more', 'visible to group {name} and %n more', more, this.groups[0], ...options)
 		},
 
 		isScheduled() {

@@ -113,7 +113,8 @@ class APIController extends OCSController {
 		if (!$this->manager->canManage($announcement)) {
 			return $this->denied('update announcement ' . $id);
 		}
-		if (!$this->manager->canAnnounceTo($groups)) {
+		$currentGroups = $announcement->getScheduleTime() ? $announcement->getGroupsDecode() : $this->manager->getGroups($announcement);
+		if (!$this->manager->canAnnounceTo($groups, $currentGroups)) {
 			return $this->denied('move announcement ' . $id . ' to groups they are not a member of', ['error' => $this->l->t('You can only announce to groups you are a member of')]);
 		}
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
@@ -235,15 +236,13 @@ class APIController extends OCSController {
 					];
 					continue;
 				}
-				$group = $this->groupManager->get($groupId);
-				if (!$group instanceof IGroup) {
-					continue;
+				$name = $this->manager->getGroupDisplayName($groupId);
+				if ($name !== null) {
+					$groups[] = [
+						'id' => $groupId,
+						'name' => $name === '' ? $this->l->t('Team you are not a member of') : $name,
+					];
 				}
-
-				$groups[] = [
-					'id' => $group->getGID(),
-					'name' => $group->getDisplayName(),
-				];
 			}
 			$result['groups'] = $groups;
 			$result['notifications'] = $this->manager->hasNotifications($announcement);

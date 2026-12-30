@@ -15,6 +15,7 @@ use OCA\AnnouncementCenter\Listener\CommentsEntityListener;
 use OCA\AnnouncementCenter\Listener\GroupDeletedListener;
 use OCA\AnnouncementCenter\Listener\UserDeletedListener;
 use OCA\AnnouncementCenter\Notification\Notifier;
+use OCA\Circles\Events\CircleDestroyedEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -37,6 +38,7 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(BeforeTemplateRenderedEvent::class, BeforeTemplateRenderedListener::class);
 		$context->registerEventListener(CommentsEntityEvent::class, CommentsEntityListener::class);
 		$context->registerEventListener(GroupDeletedEvent::class, GroupDeletedListener::class);
+		$context->registerEventListener(CircleDestroyedEvent::class, GroupDeletedListener::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerNotifierService(Notifier::class);
 	}
