@@ -94,9 +94,9 @@ class NotificationQueueJob extends QueuedJob {
 			->setSubject('announced', [$announcement->getUser()]);
 
 		$template = $this->mailer->createEMailTemplate('announcementcenter::sendMail');
-		$template->setSubject($announcement->getSubject());
+		$template->setSubject($announcement->getParsedSubject());
 		$template->addHeader();
-		$template->addHeading($announcement->getSubject());
+		$template->addHeading($announcement->getParsedSubject());
 		$this->setMailBody($template, $this->manager->replaceMentions($announcement, $announcement->getPlainMessage()));
 		$template->addBodyButton(
 			$this->l10n->t('Read announcement'),

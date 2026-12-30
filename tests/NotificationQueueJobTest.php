@@ -264,14 +264,14 @@ class NotificationQueueJobTest extends TestCase {
 		$template = $this->createMock(IEMailTemplate::class);
 		$template->expects(self::once())
 			->method('setSubject')
-			->with('subject')
+			->with('first line second line')
 			->willReturnSelf();
 		$template->expects(self::once())
 			->method('addHeader')
 			->willReturnSelf();
 		$template->expects(self::once())
 			->method('addHeading')
-			->with('subject')
+			->with('first line second line')
 			->willReturnSelf();
 		$template->expects(self::once())
 			->method('addBodyText')
@@ -326,7 +326,7 @@ class NotificationQueueJobTest extends TestCase {
 			'id' => 10,
 			'user' => 'author',
 			'time' => 1337,
-			'subject' => 'subject',
+			'subject' => "first line\nsecond line",
 			'message' => 'message',
 			'plainMessage' => 'message',
 		]);
