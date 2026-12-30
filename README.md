@@ -34,6 +34,8 @@ When the `admin_audit` app is enabled, these actions are written to the audit lo
 
 Actions of the `occ` commands and the background job are not performed by a logged in user. Their entries name `occ` or `cron` as actor instead, and `occ announcementcenter:announce` also logs the author it was given.
 
+The validation rules, the permissions of announcers, the handled data and the full list of log entries are described in [Security and data handling](docs/security.md).
+
 ---
 
 ### 🛠️ State of maintenance
