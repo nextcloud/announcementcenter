@@ -23,17 +23,13 @@ enum Operation: string {
 	case RequestDenied = 'announcementcenter.request.denied';
 
 	/**
-	 * Builds the audit event; the operation is attached on servers whose event supports it (Nextcloud 36+).
+	 * Builds the audit event with the operation attached.
 	 * Null parameters are logged as empty strings, as admin_audit drops entries with null parameters.
 	 *
 	 * @param array<string, string|int|null> $parameters named scalar parameters
 	 */
 	public function event(string $message, array $parameters = []): CriticalActionPerformedEvent {
 		$parameters = array_map(static fn (string|int|null $value): string|int => $value ?? '', $parameters);
-		$arguments = [$message, $parameters, false];
-		if (method_exists(CriticalActionPerformedEvent::class, 'getOperation')) {
-			$arguments[] = $this->value;
-		}
-		return new CriticalActionPerformedEvent(...$arguments);
+		return new CriticalActionPerformedEvent($message, $parameters, false, $this->value);
 	}
 }

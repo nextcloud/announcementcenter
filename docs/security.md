@@ -40,7 +40,7 @@ Further rules:
 
 ### Teams
 
-With Nextcloud 36 and later and the Teams app enabled, an announcement can also be published to teams. A team is handled like a group, its id is prefixed with `team:` wherever groups are given, stored or logged.
+With the Teams app enabled, an announcement can also be published to teams. A team is handled like a group, its id is prefixed with `team:` wherever groups are given, stored or logged.
 
 * Members are the users the Teams app reports for the team, including members of teams and groups that are a member of it. Visibility is only given to the teams the Teams app lists for the user, so a user that is only a member through another team is notified, but does not see the announcement.
 * Announcers find teams with the autocomplete of the server, which only returns the teams the Teams app shows to them.

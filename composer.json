@@ -9,7 +9,7 @@
 		}
 	],
 	"require-dev": {
-		"nextcloud/ocp": "dev-stable35"
+		"nextcloud/ocp": "dev-master"
 	},
 	"autoload-dev": {
 		"psr-4": {

@@ -234,7 +234,6 @@ class NotificationQueueJob extends QueuedJob {
 			return $this->groupManager->get($id)?->getUsers() ?? [];
 		}
 
-		/** @psalm-suppress UndefinedInterfaceMethod Teams can only be announced to with Nextcloud 36, {@see Manager::hasTeamSupport()} */
 		return $this->manager->hasTeamSupport() ? $this->teamManager->getLocalMembersOfTeam($teamId, null) : [];
 	}
 

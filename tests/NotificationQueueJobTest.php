@@ -576,9 +576,6 @@ class NotificationQueueJobTest extends TestCase {
 	}
 
 	public function testCreatePublicityTeam(): void {
-		if (!method_exists(ITeamManager::class, 'getLocalMembersOfTeam')) {
-			self::markTestSkipped('Teams can only be announced to with Nextcloud 36');
-		}
 		$event = $this->createMock(IEvent::class);
 		$this->manager->method('hasTeamSupport')
 			->willReturn(true);

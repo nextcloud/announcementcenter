@@ -5,6 +5,14 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 9.0.0-dev.0 – TBD
+### Added
+- Announce to teams and show the announcements of a team in the Teams app
+  [#89](https://github.com/nextcloud/announcementcenter/issues/89)
+
+### Changed
+- Require Nextcloud 36+
+
 ## 8.0.0 – 2026-12-30
 ### Added
 - Show the number of unread announcements on the app icon in the navigation
@@ -18,8 +26,6 @@ All notable changes to this project will be documented in this file.
   [#654](https://github.com/nextcloud/announcementcenter/issues/654)
   [#104](https://github.com/nextcloud/announcementcenter/issues/104)
 - Highlight the subject of an announcement as info, success, warning or error
-- Announce to teams and show the announcements of a team in the Teams app, requires Nextcloud 36
-  [#89](https://github.com/nextcloud/announcementcenter/issues/89)
 - Mention users in announcements
 - Link picker and emoji autocompletion when writing an announcement
 - Write an entry to the audit log when announcements are posted, edited or deleted

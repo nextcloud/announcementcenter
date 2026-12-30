@@ -334,11 +334,10 @@ class Manager {
 	}
 
 	/**
-	 * Whether announcements can be made to teams, the members
-	 * of a team can only be notified with Nextcloud 36 and later
+	 * Whether announcements can be made to teams
 	 */
 	public function hasTeamSupport(): bool {
-		return $this->teamManager->hasTeamSupport() && method_exists($this->teamManager, 'getLocalMembersOfTeam');
+		return $this->teamManager->hasTeamSupport();
 	}
 
 	/**

@@ -127,9 +127,7 @@ class APIControllerTest extends TestCase {
 	}
 
 	protected function assertOperation(Operation $operation, CriticalActionPerformedEvent $event): void {
-		if (method_exists($event, 'getOperation')) {
-			self::assertSame($operation->value, $event->getOperation());
-		}
+		self::assertSame($operation->value, $event->getOperation());
 	}
 
 	protected function getUserMock(string $uid, string $displayName): IUser {

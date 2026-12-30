@@ -27,7 +27,6 @@ use OCP\AppFramework\Http\Events\BeforeTemplateRenderedEvent;
 use OCP\Collaboration\Reference\RenderReferenceEvent;
 use OCP\Comments\CommentsEntityEvent;
 use OCP\Group\Events\GroupDeletedEvent;
-use OCP\Teams\ITeamOwnedResourceProvider;
 use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
@@ -48,10 +47,7 @@ class Application extends App implements IBootstrap {
 		$context->registerNotifierService(Notifier::class);
 		$context->registerReferenceProvider(TeamReferenceProvider::class);
 		$context->registerEventListener(RenderReferenceEvent::class, RenderReferenceListener::class);
-		// Team owned resources need Nextcloud 36
-		if (interface_exists(ITeamOwnedResourceProvider::class)) {
-			$context->registerTeamResourceProvider(TeamResourceProvider::class);
-		}
+		$context->registerTeamResourceProvider(TeamResourceProvider::class);
 	}
 
 	#[\Override]

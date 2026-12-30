@@ -16,7 +16,6 @@ use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\Common\Exception\NotPermittedException;
 use OCP\IL10N;
 use OCP\IURLGenerator;
-use OCP\Teams\ITeamOwnedResourceProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
@@ -26,10 +25,6 @@ class TeamResourceProviderTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-
-		if (!interface_exists(ITeamOwnedResourceProvider::class)) {
-			self::markTestSkipped('Team owned resources need Nextcloud 36');
-		}
 
 		$this->manager = $this->createMock(Manager::class);
 		$l = $this->createMock(IL10N::class);
