@@ -161,6 +161,8 @@ The message of an announcement is never logged. The subject is logged at info le
 
 ## Reporting security issues
 
-Please report security issues through [HackerOne](https://hackerone.com/nextcloud) and not as a public issue. The [security policy of Nextcloud](https://nextcloud.com/security/) applies to this app.
+Please report security issues through [HackerOne](https://hackerone.com/nextcloud) and not as a public issue.
 
-The dependencies of a release are the ones pinned in `composer.lock` and `package-lock.json` of its tag.
+The [security policy of the Nextcloud server](https://github.com/nextcloud/server/blob/master/SECURITY.md) applies to this app. It describes what to include in a report, when to expect an answer, how fixes are released and which versions are supported.
+
+The dependencies of a release are the ones pinned in `composer.lock` and `package-lock.json` of its tag. A software bill of materials (SBOM) is not published with the releases, it is available on request.
