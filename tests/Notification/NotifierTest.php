@@ -112,6 +112,38 @@ class NotifierTest extends TestCase {
 		$this->notifier->prepare($notification, 'en');
 	}
 
+	public function testPrepareDeletedAuthor(): void {
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')
+			->willReturn('announcementcenter');
+		$notification->method('getSubject')
+			->willReturn('announced');
+		$notification->method('getSubjectParameters')
+			->willReturn(['']);
+		$notification->method('getObjectId')
+			->willReturn('42');
+		$this->manager->method('getAnnouncement')
+			->willReturn(Announcement::fromParams(['subject' => 'subject', 'message' => '']));
+		$this->userManager->expects(self::never())
+			->method('getDisplayName');
+
+		$notification->expects(self::once())
+			->method('setRichSubject')
+			->with('{user} announced {announcement}', self::callback(static function (array $parameters): bool {
+				self::assertSame(['type' => 'highlight', 'id' => 'deleted_users', 'name' => 'Deleted user'], $parameters['user']);
+				return true;
+			}))
+			->willReturnSelf();
+		$notification->method('setLink')
+			->willReturnSelf();
+		$notification->method('setIcon')
+			->willReturnSelf();
+		$notification->method('getRichSubjectParameters')
+			->willReturn([]);
+
+		$this->notifier->prepare($notification, 'en');
+	}
+
 	public static function dataPrepare(): array {
 		$message = "message\nmessage message message message message message message message message message message messagemessagemessagemessagemessagemessagemessage";
 		return [

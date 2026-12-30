@@ -12,12 +12,14 @@ use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
 use OCA\AnnouncementCenter\Model\AnnouncementMapper;
+use OCA\AnnouncementCenter\Model\Group;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Model\ReactionMapper;
 use OCA\AnnouncementCenter\NotificationQueueJob;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\IJobList;
 use OCP\Comments\IComment;
 use OCP\Comments\ICommentsManager;
@@ -43,7 +45,9 @@ class ManagerTest extends TestCase {
 	protected IUserManager&MockObject $userManager;
 	protected INotificationManager&MockObject $notificationManager;
 	protected ICommentsManager&MockObject $commentsManager;
+	protected IComment&MockObject $comment;
 	protected IJobList&MockObject $jobList;
+	protected IDBConnection&MockObject $db;
 	protected IUserSession&MockObject $userSession;
 	protected NotificationType&MockObject $notificationType;
 	protected IEventDispatcher&MockObject $eventDispatcher;
@@ -61,6 +65,12 @@ class ManagerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->commentsManager = $this->createMock(ICommentsManager::class);
+		$this->comment = $this->createMock(IComment::class);
+		$this->comment->method('getMentions')
+			->willReturn([]);
+		$this->commentsManager->method('create')
+			->with('users', 'announcementcenter', 'announcement', '0')
+			->willReturnCallback(fn (): IComment => $this->comment);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->notificationType = $this->createMock(NotificationType::class);
@@ -70,6 +80,7 @@ class ManagerTest extends TestCase {
 		$this->unreadCache = $this->createMock(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($this->unreadCache);
+		$this->db = $this->createMock(IDBConnection::class);
 
 		$this->manager = new Manager(
 			$this->announcementMapper,
@@ -85,6 +96,7 @@ class ManagerTest extends TestCase {
 			$this->eventDispatcher,
 			$this->appConfig,
 			$cacheFactory,
+			$this->db,
 		);
 
 		$query = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
@@ -103,9 +115,7 @@ class ManagerTest extends TestCase {
 			['type' => 'user', 'id' => 'deleted'],
 			['type' => 'user', 'id' => 'alice'],
 		]);
-		$this->commentsManager->method('create')
-			->with('users', 'author', 'announcement', '7')
-			->willReturn($comment);
+		$this->comment = $comment;
 		$this->userManager->method('getDisplayName')->willReturnMap([
 			['user with space', 'Spacey'],
 			['deleted', null],
@@ -224,7 +234,7 @@ class ManagerTest extends TestCase {
 		$this->eventDispatcher->expects(self::once())
 			->method('dispatchTyped');
 
-		$this->manager->announce('foo', 'bar', 'baz', 'admin', 0, [], false, 0);
+		$this->manager->announce('foo', 'bar', 'admin', 0, [], false, 0);
 	}
 
 	protected function getAnnouncementToUpdate(?int $scheduleTime): Announcement {
@@ -254,6 +264,8 @@ class ManagerTest extends TestCase {
 	#[DataProvider('dataUpdatePublished')]
 	public function testUpdatePublished(array $previousGroups, array $groups, bool $notify, ?array $expectedJob): void {
 		$announcement = $this->getAnnouncementToUpdate(null);
+		$this->userSession->method('getUser')
+			->willReturn($this->getUserMock('editor'));
 		$this->groupMapper->method('getGroupsForAnnouncement')
 			->willReturn($previousGroups);
 		$this->groupMapper->expects(self::once())
@@ -275,12 +287,12 @@ class ManagerTest extends TestCase {
 			});
 
 		// Published announcements keep their notification options, schedule and publishing time
-		$this->manager->update($announcement, ' new subject ', 'new message', 'new plain', $groups, true, false, 0, 2000, 3000, 4000, $notify);
+		$this->manager->update($announcement, ' new subject ', 'new message', $groups, true, false, 0, 2000, 3000, 4000, $notify);
 
 		self::assertSame($expectedJob === null ? [] : [$expectedJob], $jobs);
 		self::assertSame('new subject', $announcement->getSubject());
 		self::assertSame('new message', $announcement->getMessage());
-		self::assertSame('new plain', $announcement->getPlainMessage());
+		self::assertSame('new message', $announcement->getPlainMessage());
 		self::assertSame($groups, $announcement->getGroupsDecode());
 		self::assertSame(1, $announcement->getAllowComments());
 		self::assertSame(0, $announcement->getAllowReactions());
@@ -289,6 +301,26 @@ class ManagerTest extends TestCase {
 		self::assertNull($announcement->getScheduleTime());
 		self::assertSame(1000, $announcement->getTime());
 		self::assertSame('author', $announcement->getUser());
+		self::assertSame(2000, $announcement->getEditTime());
+		self::assertSame('editor', $announcement->getEditUser());
+	}
+
+	public function testUpdateWithoutChangeIsNoEdit(): void {
+		$announcement = $this->getAnnouncementToUpdate(null);
+		$announcement->setSubject('subject');
+		$announcement->setMessage('message');
+		$announcement->setPlainMessage('message');
+		$announcement->setGroupsEncode(['gid1']);
+		$announcement->setAllowComments(1);
+		$announcement->setAllowReactions(1);
+		$announcement->resetUpdatedFields();
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn(['gid1']);
+
+		$this->manager->update($announcement, 'subject', 'message', ['gid1'], true, true, 0, 2000, null, null, true);
+
+		self::assertNull($announcement->getEditTime());
+		self::assertSame('', $announcement->getEditUser());
 	}
 
 	public function testUpdateScheduled(): void {
@@ -303,7 +335,7 @@ class ManagerTest extends TestCase {
 			->method('update')
 			->with($announcement);
 
-		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 2, 2000, 3000, null, true);
+		$this->manager->update($announcement, 'subject', '', ['gid1'], true, true, 2, 2000, 3000, null, true);
 
 		self::assertSame(3000, $announcement->getScheduleTime());
 		self::assertSame(2, $announcement->getNotTypes());
@@ -320,7 +352,7 @@ class ManagerTest extends TestCase {
 		$this->eventDispatcher->expects(self::once())
 			->method('dispatchTyped');
 
-		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 2, 2000);
+		$this->manager->update($announcement, 'subject', '', ['gid1'], true, true, 2, 2000);
 
 		self::assertNull($announcement->getScheduleTime());
 		self::assertSame(2000, $announcement->getTime());
@@ -332,7 +364,7 @@ class ManagerTest extends TestCase {
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionCode(2);
-		$this->manager->update($this->getAnnouncementToUpdate(null), ' ', '', '', [], true, true, 0, 2000);
+		$this->manager->update($this->getAnnouncementToUpdate(null), ' ', '', [], true, true, 0, 2000);
 	}
 
 	public function testGetAnnouncementNotExist(): void {
@@ -349,23 +381,25 @@ class ManagerTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid subject');
 		$this->expectExceptionCode(2);
-		$this->manager->announce('', '', '', '', 0, [], false, 7);
+		$this->manager->announce('', '', '', 0, [], false, 7);
 	}
 
 	public function testAnnounceSubjectTooLong(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid subject');
 		$this->expectExceptionCode(1);
-		$this->manager->announce(str_repeat('a', 513), '', '', '', 0, [], false, 7);
+		$this->manager->announce(str_repeat('a', 513), '', '', 0, [], false, 7);
 	}
 
 	public function testAnnounceManyGroups(): void {
 		$groups = array_map(static fn (int $i): string => $i . '_' . str_repeat('g', 60), range(1, 50));
 
+		$this->groupManager->method('groupExists')
+			->willReturn(true);
 		$this->announcementMapper->expects(self::once())
 			->method('insert');
 
-		$announcement = $this->manager->announce('foo', 'bar', 'baz', 'admin', 0, $groups, false, 0, 2000000000);
+		$announcement = $this->manager->announce('foo', 'bar', 'admin', 0, $groups, false, 0, 2000000000);
 
 		self::assertSame($groups, $announcement->getGroupsDecode());
 	}
@@ -374,11 +408,280 @@ class ManagerTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Too many groups');
 		$this->expectExceptionCode(3);
-		$this->manager->announce('foo', '', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
+		$this->manager->announce('foo', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
+	}
+
+	public function testAnnounceUnknownGroup(): void {
+		$this->groupManager->method('groupExists')
+			->willReturnMap([['gid1', true], ['typo', false]]);
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(5);
+		$this->manager->announce('foo', '', '', 0, ['gid1', 'typo'], false, 7);
+	}
+
+	public static function dataAnnounceInvalidGroups(): array {
+		return [
+			'integer' => [[1]],
+			'nested' => [[['gid1']]],
+			'not a list' => [['a' => 'gid1']],
+		];
+	}
+
+	#[DataProvider('dataAnnounceInvalidGroups')]
+	public function testAnnounceInvalidGroups(array $groups): void {
+		$this->groupManager->method('groupExists')
+			->willReturn(true);
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(5);
+		$this->manager->announce('foo', '', '', 0, $groups, false, 7);
+	}
+
+	public function testUpdateUnknownGroup(): void {
+		$announcement = new Announcement();
+		$this->announcementMapper->expects(self::never())
+			->method('update');
+		$this->groupMapper->expects(self::never())
+			->method('deleteGroupsForAnnouncement');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(5);
+		$this->manager->update($announcement, 'foo', '', ['typo'], true, true, 0, 2000);
+	}
+
+	public static function dataPublishAnnouncement(): array {
+		return [
+			'no groups' => [[], [], ['everyone']],
+			'everyone' => [['everyone'], [], ['everyone']],
+			'existing groups' => [['gid1', 'gid2'], ['gid1', 'gid2'], ['gid1', 'gid2']],
+			'one group deleted' => [['gid1', 'gid2'], ['gid2'], ['gid2']],
+			'all groups deleted' => [['gid1', 'gid2'], [], []],
+			'everyone and a deleted group' => [['everyone', 'gid1'], [], []],
+			'stored invalid entries only' => [[1, ['gid1']], ['gid1'], []],
+			'stored invalid entry and a group' => [[1, 'gid1'], ['gid1'], ['gid1']],
+		];
+	}
+
+	#[DataProvider('dataPublishAnnouncement')]
+	public function testPublishAnnouncement(array $groups, array $existingGroups, array $expectedLinks): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setNotTypes(7);
+		$announcement->setGroupsEncode($groups);
+		$this->groupManager->method('groupExists')
+			->willReturnCallback(static fn (string $gid): bool => in_array($gid, $existingGroups, true));
+
+		$links = [];
+		$this->groupMapper->method('insert')
+			->willReturnCallback(static function (Group $group) use (&$links): Group {
+				$links[] = $group->getGroup();
+				return $group;
+			});
+		$published = $expectedLinks !== [];
+		$this->jobList->expects($published ? self::once() : self::never())
+			->method('add');
+		$this->eventDispatcher->expects($published ? self::once() : self::never())
+			->method('dispatchTyped');
+		$this->announcementMapper->expects(self::never())
+			->method('resetScheduleTimeById');
+
+		self::assertSame($published, $this->manager->publishAnnouncement($announcement));
+		self::assertSame($expectedLinks, $links);
+	}
+
+	public function testPublishScheduledAnnouncementRemovesScheduleTime(): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setScheduleTime(1000);
+		$announcement->setGroupsEncode(['everyone']);
+		$this->announcementMapper->expects(self::once())
+			->method('resetScheduleTimeById')
+			->with(7);
+		$this->db->expects(self::once())
+			->method('commit');
+
+		self::assertTrue($this->manager->publishAnnouncement($announcement));
+	}
+
+	public function testPublishIsRolledBackOnFailure(): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setScheduleTime(1000);
+		$announcement->setGroupsEncode(['everyone']);
+		$this->announcementMapper->method('resetScheduleTimeById')
+			->willThrowException(new \RuntimeException('failed'));
+		$this->db->expects(self::once())
+			->method('rollBack');
+		$this->db->expects(self::never())
+			->method('commit');
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
+
+		$this->expectException(\RuntimeException::class);
+		$this->manager->publishAnnouncement($announcement);
+	}
+
+	public function testAnnounceIsRolledBackOnFailure(): void {
+		$this->groupMapper->method('insert')
+			->willThrowException(new \RuntimeException('failed'));
+		$this->db->expects(self::atLeastOnce())
+			->method('rollBack');
+		$this->db->expects(self::never())
+			->method('commit');
+
+		$this->expectException(\RuntimeException::class);
+		$this->manager->announce('subject', 'message', 'author', 1000, ['everyone'], false, 0);
+	}
+
+	public function testDeleteUnknownAnnouncementRemovesNothing(): void {
+		$this->announcementMapper->method('getById')
+			->willThrowException(new DoesNotExistException(''));
+		$this->notificationManager->expects(self::never())
+			->method('markProcessed');
+		$this->commentsManager->expects(self::never())
+			->method('deleteCommentsAtObject');
+		$this->reactionMapper->expects(self::never())
+			->method('deleteForAnnouncement');
+
+		$this->expectException(DoesNotExistException::class);
+		$this->manager->delete(23);
+	}
+
+	public static function dataAnnounceInvalidTimes(): array {
+		return [
+			'publishing in the past' => [999, null, 6],
+			'negative publishing time' => [-1, null, 6],
+			'deletion in the past' => [null, 999, 7],
+			'negative deletion time' => [null, -1, 7],
+			'deletion before publishing' => [3000, 2000, 8],
+		];
+	}
+
+	#[DataProvider('dataAnnounceInvalidTimes')]
+	public function testAnnounceInvalidTimes(?int $scheduleTime, ?int $deleteTime, int $code): void {
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode($code);
+		$this->manager->announce('foo', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
+	}
+
+	public static function dataAnnounceValidTimes(): array {
+		return [
+			'none' => [null, null],
+			'zero means none' => [0, 0],
+			'now' => [1000, 1000],
+			'future' => [2000, 3000],
+		];
+	}
+
+	#[DataProvider('dataAnnounceValidTimes')]
+	public function testAnnounceValidTimes(?int $scheduleTime, ?int $deleteTime): void {
+		$this->announcementMapper->expects(self::once())
+			->method('insert');
+
+		$this->manager->announce('foo', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
+	}
+
+	public static function dataUpdateTimes(): array {
+		return [
+			'overdue times are kept' => [1500, 1800, 1500, 1800, null],
+			'publishing moved to the past' => [1500, null, 1400, null, 6],
+			'deletion moved to the past' => [1500, null, 1500, 1900, 7],
+			'deletion before publishing' => [1500, null, 4000, 3000, 8],
+			'published, schedule time is ignored' => [null, null, 1, 3000, null],
+			'published, deletion in the past' => [null, null, null, 1900, 7],
+		];
+	}
+
+	#[DataProvider('dataUpdateTimes')]
+	public function testUpdateTimes(?int $currentScheduleTime, ?int $currentDeleteTime, ?int $scheduleTime, ?int $deleteTime, ?int $code): void {
+		$announcement = $this->getAnnouncementToUpdate($currentScheduleTime);
+		$announcement->setDeleteTime($currentDeleteTime);
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn(['gid1']);
+		$this->announcementMapper->expects($code === null ? self::once() : self::never())
+			->method('update');
+
+		if ($code !== null) {
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode($code);
+		}
+		$this->manager->update($announcement, 'subject', '', ['gid1'], true, true, 0, 2000, $scheduleTime, $deleteTime);
+	}
+
+	public static function dataAnnounceMessageLength(): array {
+		$max = str_repeat('ä', Manager::MAX_MESSAGE_LENGTH);
+		return [
+			'maximum length' => [' ' . $max . ' ', false],
+			'message too long' => [$max . 'a', true],
+		];
+	}
+
+	#[DataProvider('dataAnnounceMessageLength')]
+	public function testAnnounceMessageLength(string $message, bool $tooLong): void {
+		$this->announcementMapper->expects($tooLong ? self::never() : self::once())
+			->method('insert');
+
+		if ($tooLong) {
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode(9);
+		}
+		$this->manager->announce('foo', $message, 'admin', 0, [], false, 0);
+	}
+
+	public static function dataAnnounceMentions(): array {
+		return [
+			'maximum' => [Manager::MAX_MENTIONS, false],
+			'too many' => [Manager::MAX_MENTIONS + 1, true],
+		];
+	}
+
+	#[DataProvider('dataAnnounceMentions')]
+	public function testAnnounceMentions(int $numMentions, bool $tooMany): void {
+		$comment = $this->createMock(IComment::class);
+		$comment->method('getMentions')
+			->willReturn(array_fill(0, $numMentions, ['type' => 'user', 'id' => 'alice']));
+		$this->comment = $comment;
+		$this->announcementMapper->expects($tooMany ? self::never() : self::once())
+			->method('insert');
+
+		if ($tooMany) {
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode(10);
+		}
+		$this->manager->announce('foo', 'bar', 'admin', 0, [], false, 0);
+	}
+
+	public static function dataAnnouncePlainMessage(): array {
+		return [
+			'plain text' => ["Hello\n\nWorld", "Hello\n\nWorld"],
+			'emphasis' => ['**bold** __bold__ *italic* _italic_ ***both*** ~~gone~~', 'bold bold italic italic both gone'],
+			'headings and rulers' => ["# Title\n\n---\n\n## Sub title\ntext", "Title\n\nSub title\ntext"],
+			'lists and quotes stay' => ["* one\n- two\n1. three\n> quote", "* one\n- two\n1. three\n> quote"],
+			'link stays, image becomes its text' => ['[site](https://example.com/a_b_c) ![logo](https://example.com/logo.png)', '[site](https://example.com/a_b_c) logo'],
+			'code keeps its content' => ["`**inline**` and\n```php\n**fenced** _code_\n```\ndone", "**inline** and\n**fenced** _code_\ndone"],
+			'markers inside words stay' => ['snake_case_name 2*3*4 @user_name_x', 'snake_case_name 2*3*4 @user_name_x'],
+			'unmatched markers stay' => ['5 * 3 and **open', '5 * 3 and **open'],
+		];
+	}
+
+	#[DataProvider('dataAnnouncePlainMessage')]
+	public function testAnnouncePlainMessage(string $message, string $expected): void {
+		$announcement = $this->manager->announce('foo', $message, 'admin', 0, [], false, 0);
+
+		self::assertSame($message, $announcement->getMessage());
+		self::assertSame($expected, $announcement->getPlainMessage());
 	}
 
 	public function testAnnounceLevel(): void {
-		$announcement = $this->manager->announce('foo', '', '', 'admin', 0, [], false, 0, 2000000000, null, true, 'warning');
+		$announcement = $this->manager->announce('foo', '', 'admin', 0, [], false, 0, 2000000000, null, true, 'warning');
 
 		self::assertSame('warning', $announcement->getLevel());
 	}
@@ -390,14 +693,14 @@ class ManagerTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid level');
 		$this->expectExceptionCode(4);
-		$this->manager->announce('foo', '', '', 'admin', 0, [], false, 0, null, null, true, 'critical');
+		$this->manager->announce('foo', '', 'admin', 0, [], false, 0, null, null, true, 'critical');
 	}
 
 	public function testUpdateResetsLevel(): void {
 		$announcement = $this->getAnnouncementToUpdate(3000);
 		$announcement->setLevel('error');
 
-		$this->manager->update($announcement, 'foo', '', '', [], false, false, 0, 2000, 3000);
+		$this->manager->update($announcement, 'foo', '', [], false, false, 0, 2000, 3000);
 
 		self::assertNull($announcement->getLevel());
 	}
@@ -438,6 +741,8 @@ class ManagerTest extends TestCase {
 		$this->groupMapper->expects(self::once())
 			->method('deleteGroupsForAnnouncement')
 			->with($announcement);
+		$this->db->expects(self::once())
+			->method('commit');
 
 		$this->manager->delete(23);
 	}
@@ -541,6 +846,17 @@ class ManagerTest extends TestCase {
 			['id' => 'alice', 'label' => 'Alice A.'],
 			['id' => 'deleted', 'label' => 'deleted'],
 		], $this->manager->getReactionUsers(23, '🎉'));
+	}
+
+	public function testGetReactionUsersWhenReactionsAreDisabled(): void {
+		$this->mockReactableAnnouncement(false);
+		$this->setUserGroups([]);
+		$this->reactionMapper->expects(self::never())
+			->method('getUserIds');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(2);
+		$this->manager->getReactionUsers(23, '🎉');
 	}
 
 	public static function dataCanAnnounceTo(): array {
@@ -667,25 +983,34 @@ class ManagerTest extends TestCase {
 		self::assertSame($groups, $this->manager->getGroups($announcement));
 	}
 
+	/**
+	 * @param list<array> $jobs The arguments of the queued notification jobs
+	 */
+	protected function queueJobs(array $jobs): void {
+		$this->jobList->method('getJobsIterator')
+			->with(NotificationQueueJob::class, null, 0)
+			->willReturn(array_map(function (array $arguments): IJob {
+				$job = $this->createMock(IJob::class);
+				$job->method('getArgument')
+					->willReturn($arguments);
+				return $job;
+			}, $jobs));
+	}
+
 	public static function dataHasNotifications(): array {
 		return [
-			[23, false, true, false, 0],
-			[42, true, true, true, 0],
-			[72, false, false, false, 0],
-			[128, false, false, false, 55],
+			'job' => [23, [['id' => 23, 'activities' => false, 'notifications' => true, 'emails' => false]], 0],
+			'job for added groups' => [42, [['id' => 42, 'activities' => true, 'notifications' => true, 'emails' => true, 'groups' => ['gid1'], 'excludeGroups' => ['gid2']]], 0],
+			'job without notifications' => [72, [['id' => 72, 'activities' => true, 'notifications' => false, 'emails' => true]], 0],
+			'job of another announcement' => [72, [['id' => 73, 'activities' => true, 'notifications' => true, 'emails' => true]], 0],
+			'notifications' => [128, [], 55],
 		];
 	}
 
 	#[DataProvider('dataHasNotifications')]
-	public function testHasNotifications(int $id, bool $hasActivityJob, bool $hasNotificationJob, bool $hasEmailJob, int $numNotifications): void {
-		$this->jobList
-			->method('has')
-			->willReturnMap([
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => true], $hasActivityJob && $hasNotificationJob && $hasEmailJob],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => true], !$hasActivityJob && $hasNotificationJob && $hasEmailJob],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => false], $hasActivityJob && $hasNotificationJob && !$hasEmailJob],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => false], !$hasActivityJob && $hasNotificationJob && !$hasEmailJob],
-			]);
+	public function testHasNotifications(int $id, array $jobs, int $numNotifications): void {
+		$this->queueJobs($jobs);
+		$hasNotificationJob = ($jobs[0]['id'] ?? null) === $id && $jobs[0]['notifications'];
 
 		if (!$hasNotificationJob) {
 			$notification = $this->createMock(INotification::class);
@@ -716,52 +1041,32 @@ class ManagerTest extends TestCase {
 		$announcement = Announcement::fromParams([
 			'id' => $id,
 		]);
-		$this->manager->hasNotifications($announcement);
+		self::assertSame($hasNotificationJob || $numNotifications > 0, $this->manager->hasNotifications($announcement));
 	}
 
 	public static function dataRemoveNotifications(): array {
+		$other = ['id' => 99, 'activities' => true, 'notifications' => true, 'emails' => true];
 		return [
-			[23, false, false],
-			[42, true, true],
+			'only notifications' => [[['id' => 23, 'activities' => false, 'notifications' => true, 'emails' => false], $other], 0, []],
+			'job for added groups with emails' => [
+				[$other, ['id' => 23, 'activities' => false, 'notifications' => true, 'emails' => true, 'groups' => ['gid1'], 'excludeGroups' => ['gid2']]],
+				1,
+				[['id' => 23, 'activities' => false, 'notifications' => false, 'emails' => true, 'groups' => ['gid1'], 'excludeGroups' => ['gid2']]],
+			],
+			'no notifications' => [[['id' => 23, 'activities' => true, 'notifications' => false, 'emails' => true]], null, []],
 		];
 	}
 
 	#[DataProvider('dataRemoveNotifications')]
-	public function testRemoveNotifications(int $id, bool $hasActivity, bool $hasEmail): void {
-		$this->jobList
-			->method('has')
-			->willReturnMap([
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => false], !$hasActivity],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => true], $hasActivity],
-			]);
-
-		if ($hasActivity) {
-			$this->jobList->expects(self::once())
-				->method('remove')
-				->with(NotificationQueueJob::class, [
-					'id' => $id,
-					'activities' => $hasActivity,
-					'notifications' => true,
-					'emails' => $hasEmail,
-				]);
-			$this->jobList->expects(self::once())
-				->method('add')
-				->with(NotificationQueueJob::class, [
-					'id' => $id,
-					'activities' => $hasActivity,
-					'notifications' => false,
-					'emails' => $hasEmail,
-				]);
-		} else {
-			$this->jobList->expects(self::once())
-				->method('remove')
-				->with(NotificationQueueJob::class, [
-					'id' => $id,
-					'activities' => $hasActivity,
-					'notifications' => true,
-					'emails' => $hasEmail,
-				]);
-		}
+	public function testRemoveNotifications(array $jobs, ?int $removed, array $added): void {
+		$id = 23;
+		$this->queueJobs($jobs);
+		$this->jobList->expects($removed === null ? self::never() : self::once())
+			->method('remove')
+			->with(NotificationQueueJob::class, $jobs[$removed ?? 0]);
+		$this->jobList->expects(self::exactly(count($added)))
+			->method('add')
+			->with(NotificationQueueJob::class, $added[0] ?? null);
 
 		$notification = $this->createMock(INotification::class);
 		$notification->expects(self::once())

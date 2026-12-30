@@ -24,12 +24,12 @@ Feature: permissions
     When user "test1" deletes announcement "Updated"
     Then user "admin" sees 1 announcements
     When user "test2" tries to announce "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
 
   Scenario: Administrators outside of the admin groups can not announce
     Given app config "admin_groups" is set to ["posters"]
     When user "admin" tries to announce "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
 
   Scenario: Members of the admin groups can search all groups
     When user "test1" searches groups for "group"
@@ -38,7 +38,7 @@ Feature: permissions
       [{"id":"group1","label":"group1"},{"id":"group2","label":"group2"}]
       """
     When user "test2" tries to search groups for "group"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
 
   Scenario: Restricted posters can only announce to their own groups
     Given app config "restrict_to_own_groups" is set to yes
@@ -128,3 +128,44 @@ Feature: permissions
       | subject  | author_id | groups       |
       | Everyone | admin     | ["everyone"] |
       | Hello    | test1     | ["group2"]   |
+
+  Scenario: A new group does not inherit the access of a deleted group with the same id
+    Given user "admin" announces "Hello" with
+      | groups | ["group1"] |
+    When group "group1" is deleted
+    And group "posters" is deleted
+    And user "test2" is member of group "group1"
+    And user "test2" is member of group "posters"
+    Then user "test2" sees no announcements
+    And user "admin" sees the following announcements
+      | subject | groups |
+      | Hello   | []     |
+    When user "test2" tries to announce "World"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
+
+  Scenario: Announcements of a deleted user are kept without author
+    Given app config "restrict_to_own_groups" is set to yes
+    And user "test1" announces "Hello" with
+      | groups | ["group1"] |
+    When user "test1" is deleted
+    Then user "admin" sees the following announcements
+      | subject | author_id | author       | groups     |
+      | Hello   |           | Deleted user | ["group1"] |
+    When user "test1" exists
+    And user "test1" is member of group "posters"
+    Then user "test1" sees no announcements
+    When user "test1" tries to update announcement "Hello" with
+      | subject | Taken over |
+    Then the request fails with 404
+
+  Scenario: Edits of a deleted user are kept without editor
+    Given user "admin" announces "Hello"
+    And user "test1" updates announcement "Hello" with
+      | subject | Updated |
+    And user "admin" sees the following announcements
+      | subject | author_id | editor_id | editor |
+      | Updated | admin     | test1     | test1  |
+    When user "test1" is deleted
+    Then user "test2" sees the following announcements
+      | subject | author_id | author | editor_id | editor       |
+      | Updated | admin     | admin  |           | Deleted user |

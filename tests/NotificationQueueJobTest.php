@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Tests;
 
+use OCA\AnnouncementCenter\Activity\Setting;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
@@ -46,6 +47,7 @@ class NotificationQueueJobTest extends TestCase {
 	protected IEmailValidator&MockObject $emailValidator;
 	protected IURLGenerator&MockObject $urlGenerator;
 	protected IL10N&MockObject $l10n;
+	protected Setting&MockObject $setting;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -64,6 +66,7 @@ class NotificationQueueJobTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
+		$this->setting = $this->createMock(Setting::class);
 	}
 
 	protected function getJob(array $methods = []) {
@@ -81,6 +84,7 @@ class NotificationQueueJobTest extends TestCase {
 				$this->emailValidator,
 				$this->urlGenerator,
 				$this->l10n,
+				$this->setting,
 			);
 		}
 
@@ -98,6 +102,7 @@ class NotificationQueueJobTest extends TestCase {
 				$this->emailValidator,
 				$this->urlGenerator,
 				$this->l10n,
+				$this->setting,
 			])
 			->onlyMethods($methods)
 			->getMock();
@@ -264,14 +269,14 @@ class NotificationQueueJobTest extends TestCase {
 		$template = $this->createMock(IEMailTemplate::class);
 		$template->expects(self::once())
 			->method('setSubject')
-			->with('subject')
+			->with('first line second line')
 			->willReturnSelf();
 		$template->expects(self::once())
 			->method('addHeader')
 			->willReturnSelf();
 		$template->expects(self::once())
 			->method('addHeading')
-			->with('subject')
+			->with('first line second line')
 			->willReturnSelf();
 		$template->expects(self::once())
 			->method('addBodyText')
@@ -326,7 +331,7 @@ class NotificationQueueJobTest extends TestCase {
 			'id' => 10,
 			'user' => 'author',
 			'time' => 1337,
-			'subject' => 'subject',
+			'subject' => "first line\nsecond line",
 			'message' => 'message',
 			'plainMessage' => 'message',
 		]);
@@ -376,8 +381,13 @@ class NotificationQueueJobTest extends TestCase {
 			->willReturn($notification);
 		$this->notificationManager->expects(self::once())
 			->method('notify');
+		$this->notificationManager->expects(self::once())
+			->method('defer');
+		$this->notificationManager->expects(self::once())
+			->method('flush');
 		$this->activityManager->expects(self::once())
-			->method('publish');
+			->method('bulkPublish')
+			->with(self::anything(), ['u3'], $this->setting);
 
 		$announcement = Announcement::fromParams([
 			'id' => 10,
@@ -439,9 +449,6 @@ class NotificationQueueJobTest extends TestCase {
 	#[DataProvider('dataCreatePublicityEveryoneAndGroup')]
 	public function testCreatePublicityEveryone(array $publicity, bool $activities, bool $notifications, bool $emails): void {
 		$event = $this->createMock(IEvent::class);
-		$event->expects($activities ? self::exactly(4) : self::never())
-			->method('setAffectedUser')
-			->willReturnSelf();
 
 		$notification = $this->createMock(INotification::class);
 		$notification->expects($notifications ? self::exactly(3) : self::never())
@@ -475,22 +482,51 @@ class NotificationQueueJobTest extends TestCase {
 			})
 		;
 
-		$this->activityManager->expects($activities ? self::exactly(4) : self::never())
-			->method('publish');
+		$this->activityManager->expects($activities ? self::once() : self::never())
+			->method('bulkPublish')
+			->with($event, ['author', 'u2', 'u4', 'u5'], $this->setting);
 		$this->notificationManager->expects($notifications ? self::exactly(3) : self::never())
 			->method('notify');
 		$this->mailer->expects($emails ? self::exactly(3) : self::never())
 			->method('send');
 
 		self::invokePrivate($job, 'createPublicityEveryone', ['author', $event, $notification, $email, $publicity]);
+		self::invokePrivate($job, 'flushActivities', [$event]);
+	}
+
+	public function testActivitiesAndNotificationsAreSentInChunks(): void {
+		$users = array_fill(0, 2 * NotificationQueueJob::CHUNK_SIZE + 1, $this->getUserMock('u1', 'User One'));
+		$this->userManager->method('callForSeenUsers')
+			->willReturnCallback(static function (\Closure $callback) use ($users): void {
+				array_map($callback, $users);
+			});
+		$event = $this->createMock(IEvent::class);
+
+		$chunks = [];
+		$this->activityManager->method('bulkPublish')
+			->willReturnCallback(static function (IEvent $event, array $userIds) use (&$chunks): void {
+				$chunks[] = count($userIds);
+			});
+		$this->notificationManager->expects(self::exactly(count($users)))
+			->method('notify');
+		$this->notificationManager->expects(self::exactly(2))
+			->method('flush');
+		$this->notificationManager->expects(self::exactly(2))
+			->method('defer');
+
+		$job = $this->getJob();
+		self::invokePrivate($job, 'createPublicityEveryone', ['author', $event, $this->createMock(INotification::class), $this->createMock(IMessage::class), [
+			'activities' => true,
+			'notifications' => true,
+		]]);
+		self::assertSame([500, 500], $chunks);
+		self::invokePrivate($job, 'flushActivities', [$event]);
+		self::assertSame([500, 500, 1], $chunks);
 	}
 
 	#[DataProvider('dataCreatePublicityEveryoneAndGroup')]
 	public function testCreatePublicityGroups(array $publicity, bool $activities, bool $notifications, bool $emails): void {
 		$event = $this->createMock(IEvent::class);
-		$event->expects($activities ? self::exactly(4) : self::never())
-			->method('setAffectedUser')
-			->willReturnSelf();
 
 		$notification = $this->createMock(INotification::class);
 		$notification->expects($notifications ? self::exactly(3) : self::never())
@@ -524,12 +560,14 @@ class NotificationQueueJobTest extends TestCase {
 				])],
 			]);
 
-		$this->activityManager->expects($activities ? self::exactly(4) : self::never())
-			->method('publish');
+		$this->activityManager->expects($activities ? self::once() : self::never())
+			->method('bulkPublish')
+			->with($event, ['author', 'u2', 'u3', 'u5'], $this->setting);
 		$this->notificationManager->expects($notifications ? self::exactly(3) : self::never())
 			->method('notify');
 
 		self::invokePrivate($job, 'createPublicityGroups', ['author', $event, $notification, $email, ['gid0', 'gid1', 'gid2', 'gid3'], $publicity]);
+		self::invokePrivate($job, 'flushActivities', [$event]);
 	}
 
 	public function testCreatePublicityGroupsSkipsInvalidEmail(): void {
@@ -562,6 +600,25 @@ class NotificationQueueJobTest extends TestCase {
 		self::invokePrivate($job, 'createPublicityGroups', ['author', $event, $notification, $email, ['gid1'], [
 			'activities' => false,
 			'notifications' => false,
+			'emails' => true,
+		]]);
+	}
+
+	public function testFailedMailIsLoggedWithTheUserId(): void {
+		$this->emailValidator->method('isValid')
+			->willReturn(true);
+		$exception = new \RuntimeException('Could not deliver to u2@example.org');
+		$this->mailer->method('send')
+			->willThrowException($exception);
+		$this->logger->expects(self::once())
+			->method('error')
+			->with('Failed to send announcement mail to user u2', ['exception' => $exception]);
+		$this->groupManager->method('get')
+			->willReturn($this->getGroupMock([$this->getUserMock('u2', 'User Two')]));
+		$email = $this->createMock(IMessage::class);
+		$email->method('setTo')->willReturnSelf();
+
+		self::invokePrivate($this->getJob(), 'createPublicityGroups', ['author', $this->createMock(IEvent::class), $this->createMock(INotification::class), $email, ['gid1'], [
 			'emails' => true,
 		]]);
 	}

@@ -8,10 +8,14 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Tests\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Command\RemoveNotifications;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
+use OCA\AnnouncementCenter\Tests\AuditLog\OperationTest;
 use OCA\AnnouncementCenter\Tests\TestCase;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
@@ -21,6 +25,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 class RemoveNotificationsTest extends TestCase {
 	protected Manager&MockObject $manager;
 	protected LoggerInterface&MockObject $logger;
+	protected IEventDispatcher&MockObject $eventDispatcher;
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $auditEvents = [];
 	protected InputInterface&MockObject $input;
 	protected OutputInterface&MockObject $output;
 	protected Command $removeNotificationsCommand;
@@ -30,6 +37,12 @@ class RemoveNotificationsTest extends TestCase {
 
 		$this->manager = $this->createMock(Manager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->auditEvents = [];
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (object $event): void {
+				$this->auditEvents[] = $event;
+			});
 
 		$methods = [
 			'getFirstArgument',
@@ -61,6 +74,7 @@ class RemoveNotificationsTest extends TestCase {
 		$this->removeNotificationsCommand = new RemoveNotifications(
 			$this->manager,
 			$this->logger,
+			$this->eventDispatcher,
 		);
 	}
 
@@ -79,6 +93,9 @@ class RemoveNotificationsTest extends TestCase {
 			->method('info');
 		$result = self::invokePrivate($this->removeNotificationsCommand, 'execute', [$this->input, $this->output]);
 		self::assertEquals(0, $result);
+		self::assertCount(1, $this->auditEvents);
+		self::assertSame(['announcementId' => 42, 'actor' => 'occ'], $this->auditEvents[0]->getParameters());
+		OperationTest::assertOperation(Operation::AnnouncementNotificationsDeleted, $this->auditEvents[0]);
 	}
 
 	public function testRemoveNotificationsInvalidId(): void {

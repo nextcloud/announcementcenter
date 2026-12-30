@@ -43,10 +43,6 @@ class PageController extends Controller {
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/')]
 	public function index(int $announcement = 0): TemplateResponse {
-		if ($announcement) {
-			$this->manager->markNotificationRead($announcement);
-		}
-
 		$this->initialState->provideInitialState(
 			'isAdmin',
 			$this->manager->checkIsAdmin()

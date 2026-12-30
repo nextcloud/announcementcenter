@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Service;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\AnnouncementMapper;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\IEventDispatcher;
 use Psr\Log\LoggerInterface;
 
 class AnnouncementSchedulerProcessor {
@@ -23,6 +25,7 @@ class AnnouncementSchedulerProcessor {
 		private readonly Manager $manager,
 		private readonly ITimeFactory $timeFactory,
 		private readonly LoggerInterface $logger,
+		private readonly IEventDispatcher $eventDispatcher,
 	) {
 	}
 
@@ -40,9 +43,20 @@ class AnnouncementSchedulerProcessor {
 			if ($ann->getScheduleTime() > $this->timeFactory->getTime()) {
 				break;
 			} //They are sorted and scheduled in the future
-			$this->manager->publishAnnouncement($ann);
-			$this->mapper->resetScheduleTimeById($ann->getId());
-			$this->logger->info('Posted scheduled announcement: "' . $ann->getSubject() . '"');
+			try {
+				if (!$this->manager->publishAnnouncement($ann)) {
+					$this->logger->error('Not publishing scheduled announcement #' . $ann->getId() . ': none of its groups exists anymore');
+					continue;
+				}
+				$this->logger->info('Posted scheduled announcement #' . $ann->getId());
+				$this->eventDispatcher->dispatchTyped(Operation::AnnouncementPublished->event('Scheduled announcement %s was published for groups %s by %s', [
+					'announcementId' => $ann->getId(),
+					'groups' => implode(', ', $this->manager->getGroups($ann)),
+					'actor' => 'cron',
+				]));
+			} catch (\Throwable $e) {
+				$this->logger->error('Failed to publish scheduled announcement #' . $ann->getId(), ['exception' => $e]);
+			}
 		}
 	}
 
@@ -56,8 +70,16 @@ class AnnouncementSchedulerProcessor {
 			if ($ann->getDeleteTime() > $this->timeFactory->getTime()) {
 				break;
 			} //They are sorted and scheduled to be deleted in the future
-			$this->logger->info('Deleting expired announcement: "' . $ann->getSubject() . '"');
-			$this->manager->delete($ann->getId());
+			$this->logger->info('Deleting expired announcement #' . $ann->getId());
+			try {
+				$this->manager->delete($ann->getId());
+				$this->eventDispatcher->dispatchTyped(Operation::AnnouncementDeleted->event('Expired announcement %s was deleted by %s', [
+					'announcementId' => $ann->getId(),
+					'actor' => 'cron',
+				]));
+			} catch (\Throwable $e) {
+				$this->logger->error('Failed to delete expired announcement #' . $ann->getId(), ['exception' => $e]);
+			}
 		}
 	}
 }

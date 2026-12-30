@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter;
 
+use OCA\AnnouncementCenter\AppInfo\Application;
 use OCA\AnnouncementCenter\Events\AnnouncementPublished;
 use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
@@ -18,6 +19,7 @@ use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Model\ReactionMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\BackgroundJob\IJobList;
 use OCP\Comments\ICommentsManager;
@@ -25,6 +27,7 @@ use OCP\DB\Exception;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -33,8 +36,19 @@ use OCP\Notification\IManager as INotificationManager;
 use OCP\RichObjectStrings\IValidator;
 
 class Manager {
+	use TTransactional;
+
 	/** Maximum length of the JSON encoded list of group ids of an announcement */
 	public const int MAX_GROUPS_LENGTH = 4000;
+
+	/** Maximum number of characters of the message of an announcement */
+	public const int MAX_MESSAGE_LENGTH = 32000;
+
+	/** Maximum number of different mentions in the message of an announcement */
+	public const int MAX_MENTIONS = 50;
+
+	/** Matches fenced code blocks and inline code of a markdown message */
+	protected const string CODE_PATTERN = '/(^```.*?(?:^```|\z)|^~~~.*?(?:^~~~|\z)|`[^`\n]*`)/sm';
 
 	/** Reactions that can be given to an announcement, database value => emoji */
 	public const array REACTIONS = [
@@ -70,6 +84,7 @@ class Manager {
 		protected IEventDispatcher $eventDispatcher,
 		protected IAppConfig $appConfig,
 		ICacheFactory $cacheFactory,
+		protected IDBConnection $db,
 	) {
 		$this->unreadCache = $cacheFactory->createDistributed('announcementcenter-unread');
 	}
@@ -77,18 +92,18 @@ class Manager {
 	/**
 	 * @param string $subject
 	 * @param string $message
-	 * @param string $plainMessage
 	 * @param string $user
-	 * @param int $time
+	 * @param int $time Current time
 	 * @param string[] $groups
 	 * @param bool $comments
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
 	 * @return Announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
-	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
+	public function announce(string $subject, string $message, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
 		$announcement = new Announcement();
-		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
+		$this->validateTimes($announcement, $time, $scheduledTime, $deleteTime);
+		$this->setContent($announcement, $subject, $message, $groups, $level);
 		$announcement->setUser($user);
 		$announcement->setTime($time);
 		$announcement->setAllowComments((int)$comments);
@@ -96,12 +111,15 @@ class Manager {
 		$announcement->setScheduleTime($scheduledTime);
 		$announcement->setDeleteTime($deleteTime);
 		$announcement->setNotTypes($notificationOptions);
-		$this->announcementMapper->insert($announcement);
 
-		if (is_null($scheduledTime) || $scheduledTime === 0) {
-			$this->publishAnnouncement($announcement);
-		}
-		return $announcement;
+		return $this->atomic(function () use ($announcement, $scheduledTime): Announcement {
+			$this->announcementMapper->insert($announcement);
+
+			if (is_null($scheduledTime) || $scheduledTime === 0) {
+				$this->publishAnnouncement($announcement);
+			}
+			return $announcement;
+		}, $this->db);
 	}
 
 	/**
@@ -115,50 +133,88 @@ class Manager {
 	 * @param string[] $groups
 	 * @param int $time Current time, used as publishing time when the schedule time is removed
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
-	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
-		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
+	public function update(Announcement $announcement, string $subject, string $message, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
+		// The schedule time of a published announcement can not be changed
+		$this->validateTimes($announcement, $time, $announcement->getScheduleTime() ? $scheduledTime : null, $deleteTime);
+		$this->setContent($announcement, $subject, $message, $groups, $level);
 		$announcement->setAllowComments((int)$comments);
 		$announcement->setAllowReactions((int)$reactions);
 		$announcement->setDeleteTime($deleteTime);
 
-		if ($announcement->getScheduleTime()) {
-			$announcement->setNotTypes($notificationOptions);
-			$announcement->setScheduleTime($scheduledTime);
-			if (!$scheduledTime) {
-				$announcement->setTime($time);
+		return $this->atomic(function () use ($announcement, $notificationOptions, $time, $scheduledTime, $notify): Announcement {
+			if ($announcement->getScheduleTime()) {
+				$announcement->setNotTypes($notificationOptions);
+				$announcement->setScheduleTime($scheduledTime);
+				if (!$scheduledTime) {
+					$announcement->setTime($time);
+				}
+				$this->markEdited($announcement, $time);
+				$this->announcementMapper->update($announcement);
+
+				if (!$scheduledTime) {
+					$this->publishAnnouncement($announcement);
+				}
+				return $announcement;
 			}
+
+			$this->markEdited($announcement, $time);
 			$this->announcementMapper->update($announcement);
 
-			if (!$scheduledTime) {
-				$this->publishAnnouncement($announcement);
+			$previousGroups = $this->getGroups($announcement);
+			$this->groupMapper->deleteGroupsForAnnouncement($announcement);
+			$addedGroups = array_values(array_diff($this->addGroupLinks($announcement), $previousGroups));
+
+			if ($notify) {
+				// Replace the existing notifications instead of duplicating them
+				$this->removeNotifications($announcement->getId());
+				$this->queueNotifications($announcement);
+			} elseif ($addedGroups !== [] && !in_array('everyone', $previousGroups, true)) {
+				$this->queueNotifications($announcement, ['groups' => $addedGroups, 'excludeGroups' => $previousGroups]);
 			}
+
 			return $announcement;
+		}, $this->db);
+	}
+
+	/**
+	 * Remember the current user as last editor, when the announcement was changed
+	 */
+	protected function markEdited(Announcement $announcement, int $time): void {
+		if ($announcement->getUpdatedFields() !== []) {
+			$announcement->setEditTime($time);
+			$announcement->setEditUser($this->userSession->getUser()?->getUID() ?? '');
+		}
+	}
+
+	/**
+	 * Times that are not changed are not checked again, so an announcement
+	 * can still be edited while the background job is overdue
+	 *
+	 * @param Announcement $announcement The announcement with its current times
+	 * @param int $time Current time
+	 * @throws \InvalidArgumentException when the publishing time (code 6) or deletion time (code 7) is in the past, or the deletion time is before the publishing time (code 8)
+	 */
+	protected function validateTimes(Announcement $announcement, int $time, ?int $scheduledTime, ?int $deleteTime): void {
+		if ($scheduledTime && $scheduledTime < $time && $scheduledTime !== $announcement->getScheduleTime()) {
+			throw new \InvalidArgumentException('The publishing time is in the past', 6);
 		}
 
-		$this->announcementMapper->update($announcement);
-
-		$previousGroups = $this->getGroups($announcement);
-		$this->groupMapper->deleteGroupsForAnnouncement($announcement);
-		$addedGroups = array_values(array_diff($this->addGroupLinks($announcement), $previousGroups));
-
-		if ($notify) {
-			// Replace the existing notifications instead of duplicating them
-			$this->removeNotifications($announcement->getId());
-			$this->queueNotifications($announcement);
-		} elseif ($addedGroups !== [] && !in_array('everyone', $previousGroups, true)) {
-			$this->queueNotifications($announcement, ['groups' => $addedGroups, 'excludeGroups' => $previousGroups]);
+		if ($deleteTime && $deleteTime < $time && $deleteTime !== $announcement->getDeleteTime()) {
+			throw new \InvalidArgumentException('The deletion time is in the past', 7);
 		}
 
-		return $announcement;
+		if ($scheduledTime && $deleteTime && $deleteTime < $scheduledTime) {
+			throw new \InvalidArgumentException('The deletion time is before the publishing time', 8);
+		}
 	}
 
 	/**
 	 * @param string[] $groups
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
-	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, ?string $level): void {
+	protected function setContent(Announcement $announcement, string $subject, string $message, array $groups, ?string $level): void {
 		$subject = trim($subject);
 		if (isset($subject[512])) {
 			throw new \InvalidArgumentException('Invalid subject', 1);
@@ -166,6 +222,10 @@ class Manager {
 
 		if ($subject === '') {
 			throw new \InvalidArgumentException('Invalid subject', 2);
+		}
+
+		if (!array_is_list($groups) || array_filter($groups, is_string(...)) !== $groups) {
+			throw new \InvalidArgumentException('Invalid groups', 5);
 		}
 
 		if (strlen(json_encode($groups, JSON_THROW_ON_ERROR)) > self::MAX_GROUPS_LENGTH) {
@@ -176,27 +236,63 @@ class Manager {
 			throw new \InvalidArgumentException('Invalid level', 4);
 		}
 
+		foreach ($groups as $group) {
+			if ($group !== 'everyone' && !$this->groupManager->groupExists($group)) {
+				throw new \InvalidArgumentException('Unknown group ' . $group, 5);
+			}
+		}
+
+		$message = trim($message);
+		if (mb_strlen($message) > self::MAX_MESSAGE_LENGTH) {
+			throw new \InvalidArgumentException('The message is too long', 9);
+		}
+
+		if (count($this->parseMentions($message)) > self::MAX_MENTIONS) {
+			throw new \InvalidArgumentException('Too many mentions', 10);
+		}
+
 		$announcement->setSubject($subject);
-		$announcement->setMessage(trim($message));
-		$announcement->setPlainMessage(trim($plainMessage));
+		$announcement->setMessage($message);
+		$announcement->setPlainMessage($this->plainifyMessage($message));
 		$announcement->setGroupsEncode($groups);
 		$announcement->setLevel($level);
 	}
 
-	public function publishAnnouncement(Announcement $announcement) : void {
-		$this->addGroupLinks($announcement);
-		$this->queueNotifications($announcement);
+	/**
+	 * Publish the announcement and remove its schedule time
+	 *
+	 * @return bool False when the announcement was not published, because none of its groups exists anymore
+	 */
+	public function publishAnnouncement(Announcement $announcement): bool {
+		$published = $this->atomic(function () use ($announcement): bool {
+			if ($this->addGroupLinks($announcement) === []) {
+				return false;
+			}
+			if ($announcement->getScheduleTime()) {
+				$this->announcementMapper->resetScheduleTimeById($announcement->getId());
+			}
+			$this->queueNotifications($announcement);
+			return true;
+		}, $this->db);
 
-		$this->eventDispatcher->dispatchTyped(new AnnouncementPublished($announcement));
+		if ($published) {
+			$this->eventDispatcher->dispatchTyped(new AnnouncementPublished($announcement));
+		}
+		return $published;
 	}
 
 	/**
-	 * Make the announcement visible to its existing groups, or to everyone when there is none
+	 * Make the announcement visible to its existing groups, or to everyone
+	 * when it has no groups or only "everyone"
 	 *
-	 * @return string[] The linked group ids
+	 * @return string[] The linked group ids, empty when none of the groups exists anymore
 	 */
 	protected function addGroupLinks(Announcement $announcement): array {
-		$groups = array_values(array_filter($announcement->getGroupsDecode(), $this->groupManager->groupExists(...))) ?: ['everyone'];
+		$requested = $announcement->getGroupsDecode();
+		$groups = array_values(array_filter($requested, $this->groupManager->groupExists(...)));
+		if ($groups === [] && array_diff($requested, ['everyone']) === []) {
+			$groups = ['everyone'];
+		}
 		foreach ($groups as $group) {
 			$this->addGroupLink($announcement, $group);
 		}
@@ -234,21 +330,27 @@ class Manager {
 		}
 	}
 
+	/**
+	 * @throws DoesNotExistException
+	 */
 	public function delete(int $id): void {
-		// Delete notifications
-		$notification = $this->notificationManager->createNotification();
-		$notification->setApp('announcementcenter')
-			->setObject('announcement', (string)$id);
-		$this->notificationManager->markProcessed($notification);
-		$this->unreadCache->clear();
-
-		// Delete comments
-		$this->commentsManager->deleteCommentsAtObject('announcement', (string)$id);
-		$this->reactionMapper->deleteForAnnouncement($id);
-
 		$announcement = $this->announcementMapper->getById($id);
-		$this->announcementMapper->delete($announcement);
-		$this->groupMapper->deleteGroupsForAnnouncement($announcement);
+
+		$this->atomic(function () use ($announcement, $id): void {
+			// Delete notifications
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp('announcementcenter')
+				->setObject('announcement', (string)$id);
+			$this->notificationManager->markProcessed($notification);
+
+			// Delete comments
+			$this->commentsManager->deleteCommentsAtObject('announcement', (string)$id);
+			$this->reactionMapper->deleteForAnnouncement($id);
+
+			$this->announcementMapper->delete($announcement);
+			$this->groupMapper->deleteGroupsForAnnouncement($announcement);
+		}, $this->db);
+		$this->unreadCache->clear();
 	}
 
 	/**
@@ -355,11 +457,8 @@ class Manager {
 	 * @return list<array{id: string, label: string}> Existing users mentioned in the message, longest id first
 	 */
 	public function getMentions(Announcement $announcement): array {
-		$comment = $this->commentsManager->create('users', $announcement->getUser(), 'announcement', (string)$announcement->getId());
-		$comment->setMessage($announcement->getMessage(), 0);
-
 		$mentions = [];
-		foreach ($comment->getMentions() as $mention) {
+		foreach ($this->parseMentions($announcement->getMessage()) as $mention) {
 			if ($mention['type'] !== 'user') {
 				continue;
 			}
@@ -369,6 +468,51 @@ class Manager {
 			}
 		}
 		return $mentions;
+	}
+
+	/**
+	 * Plain text version of the markdown message, used for emails.
+	 *
+	 * Removes the common markers for headings, emphasis, images and code.
+	 * Lists, quotes and links stay as they are. It does not cover the full
+	 * markdown syntax, markers it does not know are kept as text.
+	 */
+	protected function plainifyMessage(string $message): string {
+		// Odd parts are fenced code blocks and inline code, which only lose their fences
+		$parts = preg_split(self::CODE_PATTERN, $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
+		foreach ($parts as $i => $part) {
+			if ($i % 2 === 1) {
+				$parts[$i] = preg_match('/^(?:```|~~~)/', $part)
+					? preg_replace('/\A(?:```|~~~).*\n?|\n?^(?:```|~~~)\z/m', '', $part)
+					: trim($part, '`');
+				continue;
+			}
+
+			$parts[$i] = preg_replace([
+				// Images are replaced by their description
+				'/!\[([^\]]*)\]\([^)]*\)/',
+				// Headings
+				'/^#{1,6}[ \t]+/m',
+				// Horizontal rulers
+				'/^[ \t]*(?:[-*_][ \t]*){3,}$\n*/m',
+				// Bold, italic and strikethrough, but no markers inside of words
+				'/(?<!\w)(\*\*|__)(?=\S)(.+?)(?<=\S)\1(?!\w)/s',
+				'/(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?![\w*])/',
+				'/(?<![\w_])_(?=[^\s_])([^_\n]+?)(?<=\S)_(?![\w_])/',
+				'/~~(?=\S)(.+?)(?<=\S)~~/s',
+			], ['$1', '', '', '$2', '$1', '$1', '$1'], $part) ?? $part;
+		}
+		return trim(implode('', $parts));
+	}
+
+	/**
+	 * @return list<array{type: string, id: string}> The different mentions of the message, of users and others
+	 */
+	protected function parseMentions(string $message): array {
+		// The comment is only used to parse the message, so its actor and object do not matter
+		$comment = $this->commentsManager->create('users', Application::APP_ID, 'announcement', '0');
+		$comment->setMessage($message, 0);
+		return $comment->getMentions();
 	}
 
 	/**
@@ -414,7 +558,7 @@ class Manager {
 		}
 
 		// Odd parts are fenced code blocks and inline code, where mentions stay as text
-		$parts = preg_split('/(^```.*?(?:^```|\z)|^~~~.*?(?:^~~~|\z)|`[^`\n]*`)/sm', $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
+		$parts = preg_split(self::CODE_PATTERN, $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
 		foreach ($parts as $i => $part) {
 			if ($i % 2 === 0) {
 				$parts[$i] = (string)preg_replace_callback('/\B@("[^"]+"|[a-z0-9_\-@.\']+)/i', static function (array $match) use ($labels, $replace): string {
@@ -473,10 +617,12 @@ class Manager {
 	 * @param string $reaction One of the emojis of {@see self::REACTIONS}
 	 * @return list<array{id: string, label: string}> The first {@see self::MAX_REACTION_USERS} users that gave the reaction
 	 * @throws AnnouncementDoesNotExistException when the user can not see the announcement
-	 * @throws \InvalidArgumentException when the reaction is not supported (code 1)
+	 * @throws \InvalidArgumentException when the reaction is not supported (code 1) or reactions are disabled (code 2)
 	 */
 	public function getReactionUsers(int $id, string $reaction): array {
-		$this->getAnnouncement($id);
+		if (!$this->getAnnouncement($id)->getAllowReactions()) {
+			throw new \InvalidArgumentException('Reactions not allowed', 2);
+		}
 		$userIds = $this->reactionMapper->getUserIds($id, $this->getReactionKey($reaction), self::MAX_REACTION_USERS);
 
 		return array_map(fn (string $userId): array => [
@@ -496,22 +642,25 @@ class Manager {
 		return $key;
 	}
 
-	public function hasNotifications(Announcement $announcement): bool {
-		$jobMatrix = [
-			['id' => $announcement->getId(), 'activities' => true, 'notifications' => true, 'emails' => true],
-			['id' => $announcement->getId(), 'activities' => true, 'notifications' => true, 'emails' => false],
-			['id' => $announcement->getId(), 'activities' => false, 'notifications' => true, 'emails' => true],
-			['id' => $announcement->getId(), 'activities' => false, 'notifications' => true, 'emails' => false],
-		];
-
-		foreach ($jobMatrix as $jobArguments) {
-			if ($hasJob = $this->jobList->has(NotificationQueueJob::class, $jobArguments)) {
-				break;
+	/**
+	 * @return list<array> The arguments of the queued notification jobs of the announcement
+	 */
+	protected function getNotificationJobs(int $id): array {
+		$jobs = [];
+		foreach ($this->jobList->getJobsIterator(NotificationQueueJob::class, null, 0) as $job) {
+			$arguments = $job->getArgument();
+			if (($arguments['id'] ?? null) === $id) {
+				$jobs[] = $arguments;
 			}
 		}
+		return $jobs;
+	}
 
-		if ($hasJob) {
-			return true;
+	public function hasNotifications(Announcement $announcement): bool {
+		foreach ($this->getNotificationJobs($announcement->getId()) as $arguments) {
+			if (!empty($arguments['notifications'])) {
+				return true;
+			}
 		}
 
 		$notification = $this->notificationManager->createNotification();
@@ -521,25 +670,15 @@ class Manager {
 	}
 
 	public function removeNotifications(int $id): void {
-		$jobMatrix = [
-			['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => true],
-			['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => false],
-			['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => true],
-		];
+		foreach ($this->getNotificationJobs($id) as $arguments) {
+			if (empty($arguments['notifications'])) {
+				continue;
+			}
 
-		$jobArguments = ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => false];
-		if ($this->jobList->has(NotificationQueueJob::class, $jobArguments)) {
-			// Delete the current background job as it was only for notifications
-			$this->jobList->remove(NotificationQueueJob::class, $jobArguments);
-		} else {
-			foreach ($jobMatrix as $jobArguments) {
-				if ($this->jobList->has(NotificationQueueJob::class, $jobArguments)) {
-					// Delete the current background job and add a new one without notifications
-					$this->jobList->remove(NotificationQueueJob::class, $jobArguments);
-					$jobArguments['notifications'] = false;
-					$this->jobList->add(NotificationQueueJob::class, $jobArguments);
-					break;
-				}
+			$this->jobList->remove(NotificationQueueJob::class, $arguments);
+			if (!empty($arguments['activities']) || !empty($arguments['emails'])) {
+				$arguments['notifications'] = false;
+				$this->jobList->add(NotificationQueueJob::class, $arguments);
 			}
 		}
 
@@ -551,7 +690,7 @@ class Manager {
 	}
 
 	/**
-	 * Check if the user is in the admin group
+	 * Check if the user is an announcer, a member of one of the admin_groups
 	 */
 	public function checkIsAdmin(): bool {
 		$user = $this->userSession->getUser();
@@ -589,6 +728,7 @@ class Manager {
 		$user = $this->userSession->getUser();
 		return $groups !== []
 			&& $user instanceof IUser
+			&& array_filter($groups, is_string(...)) === $groups
 			&& array_diff($groups, $this->groupManager->getUserGroupIds($user)) === [];
 	}
 

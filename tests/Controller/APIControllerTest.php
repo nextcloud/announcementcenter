@@ -52,6 +52,8 @@ class APIControllerTest extends TestCase {
 	protected IEventDispatcher&MockObject $eventDispatcher;
 	/** @var list<CriticalActionPerformedEvent> */
 	protected array $auditEvents = [];
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $deniedEvents = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -66,12 +68,16 @@ class APIControllerTest extends TestCase {
 		$this->notificationType = $this->createMock(NotificationType::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$this->auditEvents = [];
+		$this->auditEvents = $this->deniedEvents = [];
 		$this->eventDispatcher
 			->method('dispatchTyped')
 			->willReturnCallback(function (object $event): void {
 				if ($event instanceof CriticalActionPerformedEvent) {
-					$this->auditEvents[] = $event;
+					if ($event->getLogMessage() === 'Request to %s was denied') {
+						$this->deniedEvents[] = $event;
+					} else {
+						$this->auditEvents[] = $event;
+					}
 				}
 			});
 
@@ -200,6 +206,17 @@ class APIControllerTest extends TestCase {
 		$this->assertOperation(Operation::AnnouncementNotificationsDeleted, $this->auditEvents[0]);
 	}
 
+	public function testMarkNotificationRead(): void {
+		$this->manager->expects(self::once())
+			->method('markNotificationRead')
+			->with(42);
+
+		$response = $this->getController()->markNotificationRead(42);
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertSame([], $this->auditEvents);
+	}
+
 	public function testRemoveNotificationsNoAdmin(): void {
 		$this->manager->expects(self::once())
 			->method('checkIsAdmin')
@@ -257,6 +274,36 @@ class APIControllerTest extends TestCase {
 		self::assertSame($canManage, array_key_exists('notifications', $data));
 		self::assertSame($canManage, array_key_exists('schedule_time', $data));
 		self::assertSame('info', $data['level']);
+	}
+
+	public static function dataGetAuthor(): array {
+		return [
+			'user' => ['author', 'Author A.', 'Author A.'],
+			'unknown user' => ['author', null, 'author'],
+			'deleted user' => ['', null, 'Deleted user'],
+		];
+	}
+
+	#[DataProvider('dataGetAuthor')]
+	public function testGetAuthor(string $author, ?string $displayName, string $expected): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser($author);
+		$announcement->setSubject('subject');
+		$this->manager->method('getAnnouncements')
+			->willReturn([$announcement]);
+		$this->userManager->expects($author === '' ? self::never() : self::once())
+			->method('getDisplayName')
+			->with($author)
+			->willReturn($displayName);
+
+		$data = $this->getController()->get()->getData()[0];
+
+		self::assertSame($author, $data['author_id']);
+		self::assertSame($expected, $data['author']);
+		self::assertNull($data['edit_time']);
+		self::assertNull($data['editor_id']);
+		self::assertNull($data['editor']);
 	}
 
 	public function testRemoveNotificationsInvisibleAnnouncement(): void {
@@ -325,6 +372,7 @@ class APIControllerTest extends TestCase {
 			[null, Http::STATUS_OK, [['id' => 'alice', 'label' => 'Alice A.']]],
 			[new AnnouncementDoesNotExistException(), Http::STATUS_NOT_FOUND, []],
 			[new \InvalidArgumentException('', 1), Http::STATUS_BAD_REQUEST, []],
+			[new \InvalidArgumentException('', 2), Http::STATUS_FORBIDDEN, []],
 		];
 	}
 
@@ -362,8 +410,11 @@ class APIControllerTest extends TestCase {
 		$this->manager->expects(self::once())
 			->method('announce')
 			->willReturn($announcement);
+		$this->logger->expects(self::once())
+			->method('info')
+			->with('Announcer author posted announcement #7');
 
-		$this->getController()->add('subject', 'message', 'message', ['gid1', 'gid2'], true, true, true, false);
+		$this->getController()->add('subject', 'message', ['gid1', 'gid2'], true, true, true, false);
 
 		self::assertCount(1, $this->auditEvents);
 		self::assertSame('Announcement %s was created for groups %s', $this->auditEvents[0]->getLogMessage());
@@ -414,14 +465,22 @@ class APIControllerTest extends TestCase {
 		$isCalled = $isAdmin && $visible && $canManage && $canAnnounceTo;
 		$update = $this->manager->expects($isCalled ? self::once() : self::never())
 			->method('update')
-			->with($announcement, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, 5, 2000, 3000, 4000, true, 'warning');
+			->with($announcement, 'new subject', 'new message', ['gid1', 'gid2'], true, false, 5, 2000, 3000, 4000, true, 'warning');
 		if ($exception) {
 			$update->willThrowException($exception);
 		} else {
-			$update->willReturn($announcement);
+			$update->willReturnCallback(static function (Announcement $announcement): Announcement {
+				$announcement->setSubject('new subject');
+				$announcement->setLevel('warning');
+				$announcement->setEditTime(2000);
+				$announcement->setEditUser('editor');
+				return $announcement;
+			});
+			$this->userManager->method('getDisplayName')
+				->willReturnMap([['author', 'Author A.'], ['editor', 'Editor E.']]);
 		}
 
-		$response = $this->getController()->update(7, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true, 'warning');
+		$response = $this->getController()->update(7, 'new subject', 'new message', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true, 'warning');
 
 		self::assertSame($statusCode, $response->getStatus());
 		if ($statusCode !== Http::STATUS_OK) {
@@ -430,7 +489,10 @@ class APIControllerTest extends TestCase {
 		}
 		self::assertSame(7, $response->getData()['id']);
 		self::assertCount(1, $this->auditEvents);
-		self::assertSame(['announcementId' => 7, 'groups' => 'gid1, gid2'], $this->auditEvents[0]->getParameters());
+		self::assertSame(2000, $response->getData()['edit_time']);
+		self::assertSame('editor', $response->getData()['editor_id']);
+		self::assertSame('Editor E.', $response->getData()['editor']);
+		self::assertSame(['announcementId' => 7, 'groups' => 'gid1, gid2', 'changed' => 'subject, level', 'notify' => 'yes'], $this->auditEvents[0]->getParameters());
 		$this->assertOperation(Operation::AnnouncementUpdated, $this->auditEvents[0]);
 	}
 
@@ -440,6 +502,12 @@ class APIControllerTest extends TestCase {
 			[str_repeat('a', 513), 1, ['error' => 'The subject is too long or empty']],
 			['subject', 3, ['error' => 'Too many groups selected']],
 			['subject', 4, ['error' => 'The level is invalid']],
+			['subject', 5, ['error' => 'A selected group does not exist']],
+			['subject', 6, ['error' => 'The publishing time is in the past']],
+			['subject', 7, ['error' => 'The deletion time is in the past']],
+			['subject', 8, ['error' => 'The deletion time is before the publishing time']],
+			['subject', 9, ['error' => 'The message is too long']],
+			['subject', 10, ['error' => 'Too many people are mentioned']],
 		];
 	}
 
@@ -456,16 +524,55 @@ class APIControllerTest extends TestCase {
 
 		$this->manager->expects(self::once())
 			->method('announce')
-			->with($subject, '', '', 'author', self::anything())
+			->with($subject, '', 'author', self::anything())
 			->willThrowException(new \InvalidArgumentException('', $code));
 
 		$controller = $this->getController();
 
-		$response = $controller->add($subject, '', '', [], true, true, true, true);
+		$response = $controller->add($subject, '', [], true, true, true, true);
 
 		self::assertInstanceOf(DataResponse::class, $response);
 		self::assertSame($expectedData, $response->getData());
 		self::assertSame([], $this->auditEvents);
+	}
+
+	public static function dataDeniedRequestsAreLogged(): array {
+		$content = ['subject', '', ['gid1'], true, true, true, true];
+		return [
+			'add, no poster' => [false, false, false, 'add', $content, 'post an announcement'],
+			'add, foreign group' => [true, true, false, 'add', $content, 'post an announcement to groups they are not a member of'],
+			'update, no poster' => [false, false, false, 'update', [7, ...$content], 'update announcement 7'],
+			'update, not manageable' => [true, false, true, 'update', [7, ...$content], 'update announcement 7'],
+			'update, foreign group' => [true, true, false, 'update', [7, ...$content], 'move announcement 7 to groups they are not a member of'],
+			'delete, no poster' => [false, false, false, 'delete', [7], 'delete announcement 7'],
+			'delete, not manageable' => [true, false, true, 'delete', [7], 'delete announcement 7'],
+			'remove notifications, no poster' => [false, false, false, 'removeNotifications', [7], 'remove the notifications of announcement 7'],
+			'remove notifications, not manageable' => [true, false, true, 'removeNotifications', [7], 'remove the notifications of announcement 7'],
+			'search groups, no poster' => [false, false, false, 'searchGroups', [''], 'search groups'],
+		];
+	}
+
+	#[DataProvider('dataDeniedRequestsAreLogged')]
+	public function testDeniedRequestsAreLogged(bool $isAdmin, bool $canManage, bool $canAnnounceTo, string $method, array $arguments, string $expectedAction): void {
+		$this->manager->method('checkIsAdmin')
+			->willReturn($isAdmin);
+		$this->manager->method('canManage')
+			->willReturn($canManage);
+		$this->manager->method('canAnnounceTo')
+			->willReturn($canAnnounceTo);
+		$this->userSession->method('getUser')
+			->willReturn($this->getUserMock('alice', 'Alice'));
+		$this->logger->expects(self::once())
+			->method('info')
+			->with('User {user} was denied to {action}', ['user' => 'alice', 'action' => $expectedAction]);
+
+		$response = $this->getController()->$method(...$arguments);
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame([], $this->auditEvents);
+		self::assertCount(1, $this->deniedEvents);
+		self::assertSame(['action' => $expectedAction], $this->deniedEvents[0]->getParameters());
+		$this->assertOperation(Operation::RequestDenied, $this->deniedEvents[0]);
 	}
 
 	public function testAddNoAdmin(): void {
@@ -478,7 +585,7 @@ class APIControllerTest extends TestCase {
 
 		$controller = $this->getController();
 
-		$response = $controller->add('subject', '', '', [], true, true, true, true);
+		$response = $controller->add('subject', '', [], true, true, true, true);
 
 		self::assertInstanceOf(DataResponse::class, $response);
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
@@ -494,7 +601,7 @@ class APIControllerTest extends TestCase {
 		$this->manager->expects(self::never())
 			->method('announce');
 
-		$response = $this->getController()->add('subject', '', '', ['gid1'], true, true, true, true);
+		$response = $this->getController()->add('subject', '', ['gid1'], true, true, true, true);
 
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 		self::assertSame(['error' => 'You can only announce to groups you are a member of'], $response->getData());
@@ -529,7 +636,7 @@ class APIControllerTest extends TestCase {
 		return [
 			[true, 'gid', [], [], Http::STATUS_OK],
 			[true, 'gid', ['gid1', 'gid2'], [['id' => 'gid1', 'label' => 'gid1-displayname'], ['id' => 'gid2', 'label' => 'gid2-displayname']], Http::STATUS_OK],
-			[false, '', null, ['message' => 'Logged in user must be an admin'], Http::STATUS_FORBIDDEN],
+			[false, '', null, ['message' => 'Logged in user must be an announcer'], Http::STATUS_FORBIDDEN],
 		];
 	}
 

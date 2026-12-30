@@ -17,6 +17,7 @@
 							:class="{ 'announcement--active': announcement.id === activeId }"
 							:isAdmin="isAdmin && announcement.groups !== null"
 							:authorId="announcement.author_id"
+							:editTime="announcement.edit_time"
 							:scheduleTime="announcement.schedule_time"
 							:deleteTime="announcement.delete_time"
 							v-bind="announcement"
@@ -84,7 +85,7 @@ import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
 import Announcement from './Components/Announcement.vue'
 import NewForm from './Components/NewForm.vue'
 import SettingsDialog from './Components/SettingsDialog.vue'
-import { getAnnouncements } from './services/announcementsService.js'
+import { getAnnouncements, markNotificationRead } from './services/announcementsService.js'
 
 // Page size of the announcements API
 const PAGE_SIZE = 7
@@ -157,6 +158,7 @@ export default {
 
 		const activeId = loadState('announcementcenter', 'activeId', 0)
 		if (activeId !== 0) {
+			markNotificationRead(activeId).catch((e) => console.error(e))
 			// ponytail: pages through the list until the linked announcement is found, fetch it by id if lists get huge
 			while (!this.$store.getters.announcement(activeId) && this.hasMore) {
 				await this.loadAnnouncements()

@@ -16,6 +16,12 @@
   "browserslist": [
     "extends @nextcloud/browserslist-config"
   ],
+  "overrides": {
+    "domutils": "^4.1.2",
+    "webdav": {
+      "minimatch": "^11.0.31"
+    }
+  },
   "dependencies": {
     "@nextcloud/auth": "^2.6.0",
     "@nextcloud/axios": "^2.6.0",
@@ -25,8 +31,6 @@
     "@nextcloud/router": "^3.1.0",
     "@nextcloud/vue": "^9.13.1",
     "debounce": "^4.0.0",
-    "remark": "^15.0.1",
-    "strip-markdown": "^6.0.0",
     "vue": "^3.5.48",
     "vue-material-design-icons": "^5.4.0",
     "vuex": "^4.1.0"

@@ -68,6 +68,13 @@ class FeatureContext implements Context {
 		$this->assertStatus(200);
 	}
 
+	#[When('/^group "([^"]*)" is deleted$/')]
+	public function deleteGroup(string $group): void {
+		$this->sendOcs('admin', 'DELETE', '/cloud/groups/' . $group);
+		$this->assertStatus(200);
+		$this->createdGroups = array_diff($this->createdGroups, [$group]);
+	}
+
 	#[Given('/^app config "([^"]*)" is set to (.*)$/')]
 	public function setAppConfig(string $key, string $value): void {
 		$this->sendOcs('admin', 'POST', self::CONFIG_API . $key, ['value' => $value]);
@@ -222,7 +229,6 @@ class FeatureContext implements Context {
 		return array_map($this->parseValue(...), $options?->getRowsHash() ?? []) + [
 			'subject' => $subject,
 			'message' => '',
-			'plainMessage' => '',
 			'groups' => [],
 			'activities' => false,
 			'notifications' => false,

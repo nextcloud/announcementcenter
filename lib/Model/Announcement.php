@@ -14,7 +14,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setTime(int $time)
  * @method int getTime()
  * @method void setUser(string $user)
- * @method string getUser()
  * @method void setSubject(string $subject)
  * @method string getSubject()
  * @method void setMessage(string $message)
@@ -31,6 +30,9 @@ use OCP\AppFramework\Db\Entity;
  * @method ?int getDeleteTime()
  * @method void setNotTypes(int $notificationTypes)
  * @method int getNotTypes()
+ * @method void setEditTime(?int $editTime)
+ * @method ?int getEditTime()
+ * @method void setEditUser(?string $editUser)
  * @method void setLevel(?string $level)
  * @method ?string getLevel()
  */
@@ -39,7 +41,7 @@ class Announcement extends Entity {
 	/** @var int */
 	protected $time;
 
-	/** @var string */
+	/** @var ?string */
 	protected $user;
 
 	/** @var string */
@@ -72,6 +74,12 @@ class Announcement extends Entity {
 	/** @var ?string One of {@see \OCA\AnnouncementCenter\Manager::LEVELS}, null for a neutral announcement */
 	protected $level;
 
+	/** @var ?int Time of the last edit, null when the announcement was never edited */
+	protected $editTime;
+
+	/** @var ?string */
+	protected $editUser;
+
 	public function __construct() {
 		$this->addType('time', 'integer');
 		$this->addType('user', 'string');
@@ -85,6 +93,23 @@ class Announcement extends Entity {
 		$this->addType('groups', 'string');
 		$this->addType('notTypes', 'integer');
 		$this->addType('level', 'string');
+		$this->addType('editTime', 'integer');
+		$this->addType('editUser', 'string');
+	}
+
+	/**
+	 * @return string The user id of the author, empty when the author was deleted (Oracle stores that as null)
+	 */
+	public function getUser(): string {
+		return $this->user ?? '';
+	}
+
+	/**
+	 * @return string The user id of the last editor, empty when that user was deleted
+	 *                (Oracle stores that as null) or the announcement was never edited
+	 */
+	public function getEditUser(): string {
+		return $this->editUser ?? '';
 	}
 
 	/**
@@ -103,10 +128,6 @@ class Announcement extends Entity {
 
 	public function getParsedSubject(): string {
 		return trim(str_replace("\n", ' ', $this->getSubject()));
-	}
-
-	public function getParsedMessage(): string {
-		return str_replace(['<', '>', "\n"], ['&lt;', '&gt;', '<br />'], $this->getMessage());
 	}
 
 	/**
@@ -144,9 +165,16 @@ class Announcement extends Entity {
 	}
 
 	/**
-	 * @return array a list of groups
+	 * Entries that are not a string are returned as an empty id, which no
+	 * group can have, so they never widen the audience of the announcement
+	 *
+	 * @return list<string> a list of groups
 	 */
 	public function getGroupsDecode(): array {
-		return json_decode($this->getGroups());
+		$groups = json_decode((string)$this->getGroups(), true);
+		if (!is_array($groups)) {
+			return [];
+		}
+		return array_values(array_map(static fn (mixed $group): string => is_string($group) ? $group : '', $groups));
 	}
 }

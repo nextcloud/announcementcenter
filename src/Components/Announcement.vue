@@ -32,6 +32,11 @@
 						:format="{ timeStyle: 'short', dateStyle: 'long' }"
 						:timestamp="time * 1000" />
 
+					<IconNoteEditOutline
+						v-if="editTime"
+						:size="16"
+						:title="t('announcementcenter', 'Edited')" />
+
 					<NcChip
 						v-if="isAdmin && isScheduled"
 						:text="t('announcementcenter', 'Scheduled')"
@@ -59,11 +64,20 @@
 				</div>
 
 				<NcActions
-					v-if="isAdmin"
+					v-if="isAdmin || editTime"
 					:forceMenu="true"
 					:boundariesElement="boundariesElement">
+					<NcActionText
+						v-if="editTime"
+						:name="t('announcementcenter', 'Edited by {editor}', { editor }, undefined, { escape: false })">
+						<template #icon>
+							<IconNoteEditOutline size="20" />
+						</template>
+						{{ editDateFormat }}
+					</NcActionText>
+					<NcActionSeparator v-if="isAdmin && editTime" />
 					<NcActionButton
-						v-if="notifications"
+						v-if="isAdmin && notifications"
 						:closeAfterClick="true"
 						:name="t('announcementcenter', 'Clear notifications')"
 						@click="onRemoveNotifications">
@@ -72,6 +86,7 @@
 						</template>
 					</NcActionButton>
 					<NcActionButton
+						v-if="isAdmin"
 						:closeAfterClick="true"
 						:name="t('announcementcenter', 'Edit announcement')"
 						@click="isEditing = true">
@@ -80,6 +95,7 @@
 						</template>
 					</NcActionButton>
 					<NcActionButton
+						v-if="isAdmin"
 						:name="t('announcementcenter', 'Delete announcement')"
 						class="critical"
 						@click="onDeleteAnnouncement">
@@ -167,6 +183,8 @@ import { loadState } from '@nextcloud/initial-state'
 import { getLanguage, n, t } from '@nextcloud/l10n'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
+import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+import NcActionText from '@nextcloud/vue/components/NcActionText'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import NcDateTime from '@nextcloud/vue/components/NcDateTime'
@@ -177,6 +195,7 @@ import NcUserBubble from '@nextcloud/vue/components/NcUserBubble'
 import IconBellOffOutline from 'vue-material-design-icons/BellOffOutline.vue'
 import IconEmoticonPlusOutline from 'vue-material-design-icons/EmoticonPlusOutline.vue'
 import IconLockOutline from 'vue-material-design-icons/LockOutline.vue'
+import IconNoteEditOutline from 'vue-material-design-icons/NoteEditOutline.vue'
 import IconPencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import IconTrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 import IconWeb from 'vue-material-design-icons/Web.vue'
@@ -195,12 +214,15 @@ export default {
 		IconBellOffOutline,
 		IconEmoticonPlusOutline,
 		IconLockOutline,
+		IconNoteEditOutline,
 		IconPencilOutline,
 		IconTrashCanOutline,
 		IconWeb,
 		NewForm,
 		NcActions,
 		NcActionButton,
+		NcActionSeparator,
+		NcActionText,
 		NcButton,
 		NcChip,
 		NcDateTime,
@@ -234,6 +256,22 @@ export default {
 		time: {
 			type: Number,
 			required: true,
+		},
+
+		/**
+		 * Time of the last edit, null when the announcement was never edited
+		 */
+		editTime: {
+			type: Number,
+			default: null,
+		},
+
+		/**
+		 * Display name of the last editor
+		 */
+		editor: {
+			type: String,
+			default: null,
 		},
 
 		subject: {
@@ -338,6 +376,10 @@ export default {
 
 		scheduleDateFormat() {
 			return (new Date(this.scheduleTime * 1000)).toLocaleString(getLanguage(), { dateStyle: 'long', timeStyle: 'short' })
+		},
+
+		editDateFormat() {
+			return (new Date(this.editTime * 1000)).toLocaleString(getLanguage(), { dateStyle: 'long', timeStyle: 'short' })
 		},
 
 		deleteDateFormat() {

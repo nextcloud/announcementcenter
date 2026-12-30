@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
@@ -7,9 +9,11 @@
 
 namespace OCA\AnnouncementCenter\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
@@ -25,6 +29,7 @@ class Announce extends Command {
 		protected Manager $manager,
 		protected NotificationType $notificationType,
 		protected LoggerInterface $logger,
+		protected IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct();
 	}
@@ -108,11 +113,6 @@ class Announce extends Command {
 			);
 	}
 
-	private function plainifyMessage(string $message) {
-		# TODO use Parsedown or Markdownify here
-		return $message;
-	}
-
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		// required
@@ -147,22 +147,20 @@ class Announce extends Command {
 			return 2;
 		}
 
-		// validation
-		if ($scheduleTime && $deleteTime && $deleteTime < $scheduleTime) {
-			$output->writeln('Publishing time is after deletion time');
-			return 2;
-		}
-
 		$level = $input->getOption('level');
 		if ($level !== null && !in_array($level, Manager::LEVELS, true)) {
 			$output->writeln("Level '$level' is not one of: " . implode(', ', Manager::LEVELS));
 			return 2;
 		}
 
-		$plainMessage = $this->plainifyMessage($message);
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
-		$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'), $level);
+		try {
+			$result = $this->manager->announce($subject, $message, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'), $level);
+		} catch (\InvalidArgumentException $e) {
+			$output->writeln($e->getMessage());
+			return 2;
+		}
 		$output->writeln('Created announcement #' . $result->getId() . ': ' . $result->getSubject());
 
 		if ($scheduleTime) {
@@ -173,7 +171,13 @@ class Announce extends Command {
 			$output->writeln("Scheduled deletion for '" . date('D M j G:i:s T Y', $deleteTime) . "'");
 		}
 
-		$this->logger->info('Admin ' . $user . ' posted a new announcement: "' . $result->getSubject() . '" over CLI');
+		$this->logger->info('Announcer ' . $user . ' posted announcement #' . $result->getId() . ' over CLI');
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementCreated->event('Announcement %s was created for groups %s with author %s by %s', [
+			'announcementId' => $result->getId(),
+			'groups' => implode(', ', $groups),
+			'author' => $user,
+			'actor' => 'occ',
+		]));
 		return 0;
 	}
 
@@ -185,7 +189,7 @@ class Announce extends Command {
 	 *                                  Examples 2 see strtotime (https://www.php.net/manual/de/function.strtotime.php):
 	 *                                  'now', 10 September 200', '+1 day', 'tomorrow'
 	 * @return int|null a timestamp, returns null if $argument is null
-	 * @throws \InvalidArgumentException If the time could not be interpreted or the time is in the past
+	 * @throws \InvalidArgumentException If the time could not be interpreted
 	 */
 	private function parseTimestamp(null|int|string $argument): ?int {
 		if (is_null($argument)) {
@@ -196,10 +200,6 @@ class Announce extends Command {
 			$timestamp = $convTime;
 		} else {
 			throw new \InvalidArgumentException("Could not interprete time '" . $argument . "'");
-		}
-
-		if ($timestamp < $this->time->getTime()) {
-			throw new \InvalidArgumentException("Time '" . $argument . "' is not allowed, because it's in the past");
 		}
 		return $timestamp;
 	}

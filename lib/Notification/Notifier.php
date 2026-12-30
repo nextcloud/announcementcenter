@@ -80,7 +80,10 @@ class Notifier implements INotifier {
 		}
 
 		$params = $notification->getSubjectParameters();
-		$displayName = $this->userManager->getDisplayName($params[0]) ?? $params[0];
+		// Scheduled announcements of deleted users are published without author
+		$author = $params[0] === ''
+			? ['type' => 'highlight', 'id' => 'deleted_users', 'name' => $l->t('Deleted user')]
+			: ['type' => 'user', 'id' => $params[0], 'name' => $this->userManager->getDisplayName($params[0]) ?? $params[0]];
 
 		$link = $this->urlGenerator->linkToRouteAbsolute('announcementcenter.page.index', [
 			'announcement' => $notification->getObjectId(),
@@ -96,11 +99,7 @@ class Notifier implements INotifier {
 		$notification->setRichSubject(
 			$l->t('{user} announced {announcement}'),
 			[
-				'user' => [
-					'type' => 'user',
-					'id' => $params[0],
-					'name' => $displayName,
-				],
+				'user' => $author,
 				'announcement' => [
 					'type' => 'announcement',
 					'id' => $notification->getObjectId(),

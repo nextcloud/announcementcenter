@@ -8,13 +8,17 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Tests\Command;
 
+use OCA\AnnouncementCenter\AuditLog\Operation;
 use OCA\AnnouncementCenter\Command\Announce;
 use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\NotificationType;
+use OCA\AnnouncementCenter\Tests\AuditLog\OperationTest;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -28,6 +32,9 @@ class AnnounceTest extends TestCase {
 	protected Manager&MockObject $manager;
 	protected NotificationType $notificationType;
 	protected LoggerInterface&MockObject $logger;
+	protected IEventDispatcher&MockObject $eventDispatcher;
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $auditEvents = [];
 	protected InputInterface&MockObject $input;
 	protected OutputInterface&MockObject $output;
 	protected Command $announceCommand;
@@ -41,6 +48,12 @@ class AnnounceTest extends TestCase {
 		$this->manager = $this->createMock(Manager::class);
 		$this->notificationType = new NotificationType();
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->auditEvents = [];
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (object $event): void {
+				$this->auditEvents[] = $event;
+			});
 
 		$methods = [
 			'getFirstArgument',
@@ -75,6 +88,7 @@ class AnnounceTest extends TestCase {
 			$this->manager,
 			$this->notificationType,
 			$this->logger,
+			$this->eventDispatcher,
 		);
 	}
 
@@ -98,9 +112,6 @@ class AnnounceTest extends TestCase {
 		return [
 			// user | subject | message | group | acitivites | notifications | emails | comments | scheduleTime | deleteTime
 			['invalid', 'TestSubject', 'TestMessage', ['everyone'], false, false, false, false, null, null],  // invalid user
-			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, 0, null],  // scheduled in past
-			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, null, 0],  // scheduled in past
-			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, 12, 11],  // deletion before publ.
 			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, null, 'at christmas eve'],  // invalid time
 		];
 	}
@@ -148,6 +159,12 @@ class AnnounceTest extends TestCase {
 			->method('writeln');
 		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
 		self::assertEquals(0, $result);
+		self::assertCount(1, $this->auditEvents);
+		$parameters = $this->auditEvents[0]->getParameters();
+		self::assertSame(implode(', ', $group ?? ['everyone']), $parameters['groups']);
+		self::assertSame($user, $parameters['author']);
+		self::assertSame('occ', $parameters['actor']);
+		OperationTest::assertOperation(Operation::AnnouncementCreated, $this->auditEvents[0]);
 	}
 
 	#[DataProvider('dataException')]
@@ -161,7 +178,26 @@ class AnnounceTest extends TestCase {
 			->willReturn(10);
 
 		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
+		self::assertSame([], $this->auditEvents);
 		self::assertequals(true, $result > 0);
+	}
+
+	public function testExecuteRejectedByManager(): void {
+		$this->setupInput('author', 'subject', 'message', null, false, false, false, false, 5, null);
+		$this->userManager->method('get')
+			->willReturn($this->createUser(true));
+		$this->time->method('getTime')
+			->willReturn(10);
+		$this->manager->expects($this->once())
+			->method('announce')
+			->with('subject', 'message', 'author', 10, ['everyone'], false, self::anything(), 5, null)
+			->willThrowException(new \InvalidArgumentException('The publishing time is in the past', 6));
+		$this->output->expects($this->once())
+			->method('writeln')
+			->with('The publishing time is in the past');
+
+		self::assertSame(2, self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]));
+		self::assertSame([], $this->auditEvents);
 	}
 
 	public function testExecuteLevel(): void {
@@ -171,7 +207,7 @@ class AnnounceTest extends TestCase {
 			->willReturn($this->createUser(true));
 		$this->manager->expects($this->once())
 			->method('announce')
-			->with('subject', 'message', 'message', 'author', self::anything(), ['everyone'], false, self::anything(), null, null, true, 'error');
+			->with('subject', 'message', 'author', self::anything(), ['everyone'], false, self::anything(), null, null, true, 'error');
 
 		self::assertSame(0, self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]));
 	}

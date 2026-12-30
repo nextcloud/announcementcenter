@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\AnnouncementCenter\Listener;
+
+use OCA\AnnouncementCenter\Model\GroupMapper;
+use OCP\AppFramework\Services\IAppConfig;
+use OCP\EventDispatcher\Event;
+use OCP\EventDispatcher\IEventListener;
+use OCP\Group\Events\GroupDeletedEvent;
+
+/**
+ * Removes the access of a deleted group, so a new group
+ * with the same id does not inherit it
+ *
+ * @template-implements IEventListener<GroupDeletedEvent>
+ */
+class GroupDeletedListener implements IEventListener {
+	public function __construct(
+		protected GroupMapper $groupMapper,
+		protected IAppConfig $appConfig,
+	) {
+	}
+
+	#[\Override]
+	public function handle(Event $event): void {
+		if (!$event instanceof GroupDeletedEvent) {
+			return;
+		}
+
+		$gid = $event->getGroup()->getGID();
+		$this->groupMapper->deleteForGroup($gid);
+
+		$adminGroups = $this->appConfig->getAppValueArray('admin_groups', ['admin']);
+		$remaining = array_values(array_diff($adminGroups, [$gid]));
+		if ($remaining === $adminGroups) {
+			return;
+		}
+
+		if ($remaining === []) {
+			// Fall back to the default instead of leaving nobody that can announce
+			$this->appConfig->deleteAppValue('admin_groups');
+		} else {
+			$this->appConfig->setAppValueArray('admin_groups', $remaining);
+		}
+	}
+}

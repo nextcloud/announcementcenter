@@ -39,6 +39,13 @@ class GroupMapper extends QBMapper {
 		$query->executeStatement();
 	}
 
+	public function deleteForGroup(string $gid): void {
+		$query = $this->db->getQueryBuilder();
+		$query->delete('announcements_map')
+			->where($query->expr()->eq('gid', $query->createNamedParameter($gid)));
+		$query->executeStatement();
+	}
+
 	/**
 	 * @param Announcement[] $announcements
 	 * @return array

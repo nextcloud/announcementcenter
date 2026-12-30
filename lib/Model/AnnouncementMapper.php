@@ -59,6 +59,19 @@ class AnnouncementMapper extends QBMapper {
 	}
 
 	/**
+	 * Keep the announcements of the user, but without them as author or last editor
+	 */
+	public function removeAuthor(string $userId): void {
+		foreach (['announcement_user', 'announcement_edit_user'] as $column) {
+			$query = $this->db->getQueryBuilder();
+			$query->update($this->getTableName())
+				->set($column, $query->createNamedParameter(''))
+				->where($query->expr()->eq($column, $query->createNamedParameter($userId)));
+			$query->executeStatement();
+		}
+	}
+
+	/**
 	 * @param Announcement $entity
 	 * @return Announcement
 	 */

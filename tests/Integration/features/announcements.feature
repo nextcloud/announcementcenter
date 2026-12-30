@@ -11,8 +11,8 @@ Feature: announcements
     When user "admin" announces "Hello" with
       | message | World |
     Then user "admin" sees the following announcements
-      | subject | message | author_id | level | mentions | groups       | comments | reactions | schedule_time | delete_time | notifications | notification_types                                        |
-      | Hello   | World   | admin     | null  | []       | ["everyone"] | false    | []        | null          | null        | false         | {"activities":false,"notifications":false,"emails":false} |
+      | subject | message | author_id | level | mentions | groups       | comments | reactions | schedule_time | delete_time | notifications | notification_types                                        | edit_time | editor_id | editor |
+      | Hello   | World   | admin     | null  | []       | ["everyone"] | false    | []        | null          | null        | false         | {"activities":false,"notifications":false,"emails":false} | null      | null      | null   |
     And user "test1" sees the following announcements
       | subject | message | author_id | groups | schedule_time | delete_time | notifications | notification_types |
       | Hello   | World   | admin     | null   | ABSENT        | ABSENT      | ABSENT        | ABSENT             |
@@ -39,13 +39,19 @@ Feature: announcements
       | Hello   | null   |
     And user "test2" sees no announcements
 
-  Scenario: Announcement to unknown groups is visible to everyone
-    When user "admin" announces "Hello" with
-      | groups | ["unknown"] |
-    Then user "admin" sees the following announcements
-      | subject | groups       |
-      | Hello   | ["everyone"] |
-    And user "test1" sees 1 announcements
+  Scenario: Announcement to unknown groups is rejected
+    When user "admin" tries to announce "Hello" with
+      | groups | ["group1", "unknown"] |
+    Then the request fails with 400 and error "A selected group does not exist"
+    When user "admin" tries to announce "Hello" with
+      | groups | [1, ["group1"]] |
+    Then the request fails with 400 and error "A selected group does not exist"
+    When user "admin" tries to announce "Hello" with
+      | groups        | [["group1"]] |
+      | scheduleTime  | 4102444800   |
+    Then the request fails with 400 and error "A selected group does not exist"
+    And user "admin" sees no announcements
+    And user "test1" sees no announcements
 
   Scenario: Invalid announcements are rejected
     When user "admin" tries to announce ""
@@ -59,11 +65,24 @@ Feature: announcements
     When user "admin" tries to announce "Hello" with
       | groups | ["g*4000"] |
     Then the request fails with 400 and error "Too many groups selected"
+    When user "admin" tries to announce "Hello" with
+      | message | a*32001 |
+    Then the request fails with 400 and error "The message is too long"
+    When user "admin" tries to announce "Hello" with
+      | scheduleTime | 1000000000 |
+    Then the request fails with 400 and error "The publishing time is in the past"
+    When user "admin" tries to announce "Hello" with
+      | deleteTime | -1 |
+    Then the request fails with 400 and error "The deletion time is in the past"
+    When user "admin" tries to announce "Hello" with
+      | scheduleTime | 4102444800 |
+      | deleteTime   | 4102444799 |
+    Then the request fails with 400 and error "The deletion time is before the publishing time"
     And user "admin" sees no announcements
 
   Scenario: Only admins can announce
     When user "test1" tries to announce "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     When user "anonymous" tries to announce "Hello"
     Then the request fails with 401
     When user "anonymous" tries to list announcements
@@ -97,10 +116,12 @@ Feature: announcements
       | comments  | true       |
       | reactions | false      |
     Then user "admin" sees the following announcements
-      | subject | message | author_id | level | groups     | comments | reactions |
-      | New     | After   | admin     | info  | ["group2"] | 0        | false     |
+      | subject | message | author_id | level | groups     | comments | reactions | editor_id | editor |
+      | New     | After   | admin     | info  | ["group2"] | 0        | false     | admin     | admin  |
     And user "test1" sees no announcements
-    And user "test2" sees 1 announcements
+    And user "test2" sees the following announcements
+      | subject | author_id | editor_id | editor |
+      | New     | admin     | admin     | admin  |
 
   Scenario: Invalid updates are rejected
     Given user "admin" announces "Hello"
@@ -113,11 +134,17 @@ Feature: announcements
     When user "admin" tries to update announcement "Hello" with
       | groups | ["g*4000"] |
     Then the request fails with 400 and error "Too many groups selected"
+    When user "admin" tries to update announcement "Hello" with
+      | deleteTime | 1000000000 |
+    Then the request fails with 400 and error "The deletion time is in the past"
+    When user "admin" tries to update announcement "Hello" with
+      | groups | ["unknown"] |
+    Then the request fails with 400 and error "A selected group does not exist"
     When user "admin" tries to update announcement "UNKNOWN"
     Then the request fails with 404
     When user "test1" tries to update announcement "Hello" with
       | subject | Hacked |
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     And user "admin" sees the following announcements
       | subject | level |
       | Hello   | null  |
@@ -174,11 +201,26 @@ Feature: announcements
       | subject | notifications |
       | Hello   | true          |
 
+  Scenario: Notifications for added groups can be removed
+    Given user "admin" announces "Hello" with
+      | groups        | ["group1"] |
+      | notifications | true       |
+    And user "admin" removes notifications of announcement "Hello"
+    When user "admin" updates announcement "Hello" with
+      | groups | ["group1","group2"] |
+    Then user "admin" sees the following announcements
+      | subject | notifications |
+      | Hello   | true          |
+    When user "admin" removes notifications of announcement "Hello"
+    Then user "admin" sees the following announcements
+      | subject | notifications |
+      | Hello   | false         |
+
   Scenario: Only admins can remove notifications of existing announcements
     Given user "admin" announces "Hello" with
       | notifications | true |
     When user "test1" tries to remove notifications of announcement "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     When user "admin" tries to remove notifications of announcement "UNKNOWN"
     Then the request fails with 404
     And user "admin" sees the following announcements
@@ -189,7 +231,7 @@ Feature: announcements
     Given user "admin" announces "Hello"
     And user "admin" announces "World"
     When user "test1" tries to delete announcement "Hello"
-    Then the request fails with 403 and error "Logged in user must be an admin"
+    Then the request fails with 403 and error "Logged in user must be an announcer"
     When user "admin" deletes announcement "Hello"
     And user "admin" deletes announcement "UNKNOWN"
     Then user "admin" sees the following announcements

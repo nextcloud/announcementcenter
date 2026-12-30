@@ -17,6 +17,7 @@ use OCA\AnnouncementCenter\Model\NotificationType;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -60,26 +61,21 @@ class APIController extends OCSController {
 	 * @param ?string $level One of {@see Manager::LEVELS}, null for a neutral announcement
 	 */
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 20, period: 3600)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements')]
-	public function add(string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): DataResponse {
+	public function add(string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return new DataResponse(
-				['message' => 'Logged in user must be an admin'],
-				Http::STATUS_FORBIDDEN
-			);
+			return $this->denied('post an announcement', ['message' => 'Logged in user must be an announcer']);
 		}
 		if (!$this->manager->canAnnounceTo($groups)) {
-			return new DataResponse(
-				['error' => $this->l->t('You can only announce to groups you are a member of')],
-				Http::STATUS_FORBIDDEN
-			);
+			return $this->denied('post an announcement to groups they are not a member of', ['error' => $this->l->t('You can only announce to groups you are a member of')]);
 		}
 		$user = $this->userSession->getUser();
 		$userId = $user instanceof IUser ? $user->getUID() : '';
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
 		try {
-			$announcement = $this->manager->announce($subject, $message, $plainMessage, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, $reactions, $level);
+			$announcement = $this->manager->announce($subject, $message, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, $reactions, $level);
 		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
 				['error' => $this->getErrorMessage($e)],
@@ -87,7 +83,7 @@ class APIController extends OCSController {
 			);
 		}
 
-		$this->logger->info('Admin ' . $userId . ' posted a new announcement: "' . $announcement->getSubject() . '"');
+		$this->logger->info('Announcer ' . $userId . ' posted announcement #' . $announcement->getId());
 		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementCreated->event('Announcement %s was created for groups %s', [
 			'announcementId' => $announcement->getId(),
 			'groups' => implode(', ', $groups),
@@ -102,13 +98,11 @@ class APIController extends OCSController {
 	 * @param ?string $level One of {@see Manager::LEVELS}, null for a neutral announcement
 	 */
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 20, period: 3600)]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/announcements/{id}')]
-	public function update(int $id, string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false, ?string $level = null): DataResponse {
+	public function update(int $id, string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return new DataResponse(
-				['message' => 'Logged in user must be an admin'],
-				Http::STATUS_FORBIDDEN
-			);
+			return $this->denied('update announcement ' . $id, ['message' => 'Logged in user must be an announcer']);
 		}
 
 		try {
@@ -117,18 +111,16 @@ class APIController extends OCSController {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
 		}
 		if (!$this->manager->canManage($announcement)) {
-			return new DataResponse([], Http::STATUS_FORBIDDEN);
+			return $this->denied('update announcement ' . $id);
 		}
 		if (!$this->manager->canAnnounceTo($groups)) {
-			return new DataResponse(
-				['error' => $this->l->t('You can only announce to groups you are a member of')],
-				Http::STATUS_FORBIDDEN
-			);
+			return $this->denied('move announcement ' . $id . ' to groups they are not a member of', ['error' => $this->l->t('You can only announce to groups you are a member of')]);
 		}
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
+		$before = $this->getAuditedFields($announcement);
 		try {
-			$announcement = $this->manager->update($announcement, $subject, $message, $plainMessage, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify, $level);
+			$announcement = $this->manager->update($announcement, $subject, $message, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify, $level);
 		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
 				['error' => $this->getErrorMessage($e)],
@@ -136,33 +128,81 @@ class APIController extends OCSController {
 			);
 		}
 
-		$this->logger->info('Admin ' . $this->userSession->getUser()?->getUID() . ' updated announcement: "' . $announcement->getSubject() . '"');
-		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementUpdated->event('Announcement %s was updated for groups %s', [
+		$this->logger->info('Announcer ' . $this->userSession->getUser()?->getUID() . ' updated announcement #' . $id);
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementUpdated->event('Announcement %s was updated for groups %s, changed: %s, users notified again: %s', [
 			'announcementId' => $id,
 			'groups' => implode(', ', $groups),
+			'changed' => implode(', ', array_keys(array_diff_assoc($this->getAuditedFields($announcement), $before))),
+			'notify' => $notify ? 'yes' : 'no',
 		]));
 
 		return new DataResponse($this->renderAnnouncement($announcement));
+	}
+
+	/**
+	 * @return array<string, string> The fields of an announcement that the audit log names when an edit changes them
+	 */
+	protected function getAuditedFields(Announcement $announcement): array {
+		return array_map(strval(...), [
+			'subject' => $announcement->getSubject(),
+			'message' => $announcement->getMessage(),
+			'level' => $announcement->getLevel(),
+			'groups' => $announcement->getGroups(),
+			'comments' => $announcement->getAllowComments(),
+			'reactions' => $announcement->getAllowReactions(),
+			'scheduleTime' => $announcement->getScheduleTime(),
+			'deleteTime' => $announcement->getDeleteTime(),
+			'notificationTypes' => $announcement->getNotTypes(),
+		]);
+	}
+
+	/**
+	 * Logs the denied request and responds with "403 Forbidden"
+	 *
+	 * @param string $action What the user tried to do
+	 */
+	protected function denied(string $action, array $data = []): DataResponse {
+		$this->logger->info('User {user} was denied to {action}', [
+			'user' => $this->userSession->getUser()?->getUID(),
+			'action' => $action,
+		]);
+		$this->eventDispatcher->dispatchTyped(Operation::RequestDenied->event('Request to %s was denied', [
+			'action' => $action,
+		]));
+		return new DataResponse($data, Http::STATUS_FORBIDDEN);
 	}
 
 	protected function getErrorMessage(InvalidArgumentException $e): string {
 		return match ($e->getCode()) {
 			3 => $this->l->t('Too many groups selected'),
 			4 => $this->l->t('The level is invalid'),
+			5 => $this->l->t('A selected group does not exist'),
+			6 => $this->l->t('The publishing time is in the past'),
+			7 => $this->l->t('The deletion time is in the past'),
+			8 => $this->l->t('The deletion time is before the publishing time'),
+			9 => $this->l->t('The message is too long'),
+			10 => $this->l->t('Too many people are mentioned'),
 			default => $this->l->t('The subject is too long or empty'),
 		};
 	}
 
-	protected function renderAnnouncement(Announcement $announcement): array {
-		$displayName = $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
+	protected function getDisplayName(string $userId): string {
+		return $userId === ''
+			? $this->l->t('Deleted user')
+			: $this->userManager->getDisplayName($userId) ?? $userId;
+	}
 
+	protected function renderAnnouncement(Announcement $announcement): array {
 		$result = [
 			'id' => $announcement->getId(),
 			'author_id' => $announcement->getUser(),
-			'author' => $displayName,
+			'author' => $this->getDisplayName($announcement->getUser()),
 			'time' => $announcement->getTime(),
 			'subject' => $announcement->getParsedSubject(),
 			'level' => $announcement->getLevel(),
+			'edit_time' => $announcement->getEditTime(),
+			'editor_id' => $announcement->getEditTime() ? $announcement->getEditUser() : null,
+			'editor' => $announcement->getEditTime() ? $this->getDisplayName($announcement->getEditUser()) : null,
 			'message' => $announcement->getMessage(),
 			'mentions' => $this->manager->getMentions($announcement),
 			'groups' => null,
@@ -181,10 +221,7 @@ class APIController extends OCSController {
 			];
 
 			if ($announcement->getScheduleTime()) {
-				$groupIds = json_decode($announcement->getGroups(), true);
-				if (!is_array($groupIds)) {
-					$groupIds = [];
-				}
+				$groupIds = $announcement->getGroupsDecode();
 			} else {
 				$groupIds = $this->manager->getGroups($announcement);
 			}
@@ -218,16 +255,13 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}')]
 	public function delete(int $id): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return new DataResponse(
-				['message' => 'Logged in user must be an admin'],
-				Http::STATUS_FORBIDDEN
-			);
+			return $this->denied('delete announcement ' . $id, ['message' => 'Logged in user must be an announcer']);
 		}
 
 		try {
 			$announcement = $this->manager->getAnnouncement($id);
 			if (!$this->manager->canManage($announcement)) {
-				return new DataResponse([], Http::STATUS_FORBIDDEN);
+				return $this->denied('delete announcement ' . $id);
 			}
 
 			$this->manager->delete($id);
@@ -235,7 +269,7 @@ class APIController extends OCSController {
 			$user = $this->userSession->getUser();
 			$userId = $user instanceof IUser ? $user->getUID() : '';
 
-			$this->logger->info('Admin ' . $userId . ' deleted announcement: "' . $announcement->getSubject() . '"');
+			$this->logger->info('Announcer ' . $userId . ' deleted announcement #' . $id);
 			$this->eventDispatcher->dispatchTyped(Operation::AnnouncementDeleted->event('Announcement %s was deleted', [
 				'announcementId' => $id,
 			]));
@@ -249,10 +283,7 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/notifications')]
 	public function removeNotifications(int $id): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return new DataResponse(
-				['message' => 'Logged in user must be an admin'],
-				Http::STATUS_FORBIDDEN
-			);
+			return $this->denied('remove the notifications of announcement ' . $id, ['message' => 'Logged in user must be an announcer']);
 		}
 
 		try {
@@ -261,7 +292,7 @@ class APIController extends OCSController {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
 		}
 		if (!$this->manager->canManage($announcement)) {
-			return new DataResponse([], Http::STATUS_FORBIDDEN);
+			return $this->denied('remove the notifications of announcement ' . $id);
 		}
 
 		$this->manager->removeNotifications($id);
@@ -272,6 +303,16 @@ class APIController extends OCSController {
 		return new DataResponse();
 	}
 
+	/**
+	 * Mark the notification of the current user for the announcement as read
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/notifications/self')]
+	public function markNotificationRead(int $id): DataResponse {
+		$this->manager->markNotificationRead($id);
+		return new DataResponse();
+	}
+
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/announcements/{id}/reactions')]
 	public function getReactionUsers(int $id, string $reaction): DataResponse {
@@ -279,18 +320,20 @@ class APIController extends OCSController {
 			return new DataResponse($this->manager->getReactionUsers($id, $reaction));
 		} catch (AnnouncementDoesNotExistException) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
-		} catch (InvalidArgumentException) {
-			return new DataResponse([], Http::STATUS_BAD_REQUEST);
+		} catch (InvalidArgumentException $e) {
+			return new DataResponse([], $e->getCode() === 2 ? Http::STATUS_FORBIDDEN : Http::STATUS_BAD_REQUEST);
 		}
 	}
 
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 100, period: 3600)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements/{id}/reactions')]
 	public function addReaction(int $id, string $reaction): DataResponse {
 		return $this->react($id, $reaction, true);
 	}
 
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 100, period: 3600)]
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/reactions')]
 	public function deleteReaction(int $id, string $reaction): DataResponse {
 		return $this->react($id, $reaction, false);
@@ -315,10 +358,7 @@ class APIController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/groups')]
 	public function searchGroups(string $search): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
-			return new DataResponse(
-				['message' => 'Logged in user must be an admin'],
-				Http::STATUS_FORBIDDEN
-			);
+			return $this->denied('search groups', ['message' => 'Logged in user must be an announcer']);
 		}
 
 		if ($this->manager->isRestrictedToOwnGroups()) {
