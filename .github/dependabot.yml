@@ -5,6 +5,7 @@ updates:
   - package-ecosystem: composer
     directories:
       - "/"
+      - "/tests/Integration"
       - "/vendor-bin/csfixer"
       - "/vendor-bin/phpunit"
       - "/vendor-bin/psalm"

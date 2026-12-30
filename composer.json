@@ -29,7 +29,7 @@
 		}
 	},
 	"scripts": {
-		"lint": "find . -name \\*.php -not -path './vendor/*' -not -path './build/*' -print0 | xargs -0 -n1 php -l",
+		"lint": "find . -name \\*.php -not -path './vendor/*' -not -path './vendor-bin/*' -not -path './tests/Integration/vendor/*' -not -path './build/*' -print0 | xargs -0 -n1 php -l",
 		"cs:check": "php-cs-fixer fix --dry-run --diff",
 		"cs:fix": "php-cs-fixer fix",
 		"psalm": "psalm --no-cache",
@@ -37,6 +37,7 @@
 		"rector:check": "rector --dry-run",
 		"rector:fix": "rector && composer cs:fix",
 		"test:unit": "vendor/bin/phpunit -c tests/phpunit.xml --colors=always --fail-on-warning --fail-on-risky --display-deprecations --display-phpunit-deprecations",
+		"test:integration": "cd tests/Integration && ./run.sh",
 		"post-install-cmd": [
 			"@composer bin all install --ansi",
 			"composer dump-autoload"

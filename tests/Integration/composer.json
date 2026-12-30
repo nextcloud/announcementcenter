@@ -1,0 +1,17 @@
+{
+	"config": {
+		"platform": {
+			"php": "8.3"
+		},
+		"sort-packages": true
+	},
+	"autoload": {
+		"psr-4": {
+			"OCA\\AnnouncementCenter\\Tests\\Integration\\Contexts\\": "Contexts/"
+		}
+	},
+	"require-dev": {
+		"behat/behat": "^4.1.1",
+		"guzzlehttp/guzzle": "^8.6.0"
+	}
+}

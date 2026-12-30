@@ -126,13 +126,12 @@
 					<NcButton
 						size="small"
 						:pressed="item.self"
-						:disabled="!canReact"
 						@update:pressed="onToggleReaction(item.reaction, $event)">
 						{{ item.reaction }} {{ item.count }}
 					</NcButton>
 				</span>
 
-				<NcPopover v-if="canReact" v-model:shown="isReactionPickerOpen">
+				<NcPopover v-model:shown="isReactionPickerOpen">
 					<template #trigger>
 						<NcButton
 							size="small"
@@ -327,10 +326,6 @@ export default {
 			})
 
 			return { mentions, message: parts.join('') }
-		},
-
-		canReact() {
-			return this.availableReactions.length > 0
 		},
 
 		ownReactions() {

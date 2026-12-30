@@ -117,7 +117,7 @@ class AnnouncementMapper extends QBMapper {
 		$query->select('a.announcement_id')
 			->from($this->getTableName(), 'a')
 			->orderBy('a.announcement_time', \SortDirection::Descending)
-			->groupBy('a.announcement_id')
+			->groupBy('a.announcement_id', 'a.announcement_time')
 			->setMaxResults($limit);
 
 		if (!empty($userGroups)) {
