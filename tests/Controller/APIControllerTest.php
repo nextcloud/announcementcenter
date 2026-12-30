@@ -450,6 +450,8 @@ class APIControllerTest extends TestCase {
 			['subject', 6, ['error' => 'The publishing time is in the past']],
 			['subject', 7, ['error' => 'The deletion time is in the past']],
 			['subject', 8, ['error' => 'The deletion time is before the publishing time']],
+			['subject', 9, ['error' => 'The message is too long']],
+			['subject', 10, ['error' => 'Too many people are mentioned']],
 		];
 	}
 

@@ -44,6 +44,7 @@ class ManagerTest extends TestCase {
 	protected IUserManager&MockObject $userManager;
 	protected INotificationManager&MockObject $notificationManager;
 	protected ICommentsManager&MockObject $commentsManager;
+	protected IComment&MockObject $comment;
 	protected IJobList&MockObject $jobList;
 	protected IUserSession&MockObject $userSession;
 	protected NotificationType&MockObject $notificationType;
@@ -62,6 +63,12 @@ class ManagerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->commentsManager = $this->createMock(ICommentsManager::class);
+		$this->comment = $this->createMock(IComment::class);
+		$this->comment->method('getMentions')
+			->willReturn([]);
+		$this->commentsManager->method('create')
+			->with('users', 'announcementcenter', 'announcement', '0')
+			->willReturnCallback(fn (): IComment => $this->comment);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->notificationType = $this->createMock(NotificationType::class);
@@ -104,9 +111,7 @@ class ManagerTest extends TestCase {
 			['type' => 'user', 'id' => 'deleted'],
 			['type' => 'user', 'id' => 'alice'],
 		]);
-		$this->commentsManager->method('create')
-			->with('users', 'author', 'announcement', '7')
-			->willReturn($comment);
+		$this->comment = $comment;
 		$this->userManager->method('getDisplayName')->willReturnMap([
 			['user with space', 'Spacey'],
 			['deleted', null],
@@ -523,6 +528,50 @@ class ManagerTest extends TestCase {
 			$this->expectExceptionCode($code);
 		}
 		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 0, 2000, $scheduleTime, $deleteTime);
+	}
+
+	public static function dataAnnounceMessageLength(): array {
+		$max = str_repeat('ä', Manager::MAX_MESSAGE_LENGTH);
+		return [
+			'maximum length' => [' ' . $max . ' ', $max, false],
+			'message too long' => [$max . 'a', '', true],
+			'plain message too long' => ['', $max . 'a', true],
+		];
+	}
+
+	#[DataProvider('dataAnnounceMessageLength')]
+	public function testAnnounceMessageLength(string $message, string $plainMessage, bool $tooLong): void {
+		$this->announcementMapper->expects($tooLong ? self::never() : self::once())
+			->method('insert');
+
+		if ($tooLong) {
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode(9);
+		}
+		$this->manager->announce('foo', $message, $plainMessage, 'admin', 0, [], false, 0);
+	}
+
+	public static function dataAnnounceMentions(): array {
+		return [
+			'maximum' => [Manager::MAX_MENTIONS, false],
+			'too many' => [Manager::MAX_MENTIONS + 1, true],
+		];
+	}
+
+	#[DataProvider('dataAnnounceMentions')]
+	public function testAnnounceMentions(int $numMentions, bool $tooMany): void {
+		$comment = $this->createMock(IComment::class);
+		$comment->method('getMentions')
+			->willReturn(array_fill(0, $numMentions, ['type' => 'user', 'id' => 'alice']));
+		$this->comment = $comment;
+		$this->announcementMapper->expects($tooMany ? self::never() : self::once())
+			->method('insert');
+
+		if ($tooMany) {
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode(10);
+		}
+		$this->manager->announce('foo', 'bar', 'baz', 'admin', 0, [], false, 0);
 	}
 
 	public function testAnnounceLevel(): void {

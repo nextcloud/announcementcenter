@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter;
 
+use OCA\AnnouncementCenter\AppInfo\Application;
 use OCA\AnnouncementCenter\Events\AnnouncementPublished;
 use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
@@ -35,6 +36,12 @@ use OCP\RichObjectStrings\IValidator;
 class Manager {
 	/** Maximum length of the JSON encoded list of group ids of an announcement */
 	public const int MAX_GROUPS_LENGTH = 4000;
+
+	/** Maximum number of characters of the message and of the plain message of an announcement */
+	public const int MAX_MESSAGE_LENGTH = 32000;
+
+	/** Maximum number of different mentions in the message of an announcement */
+	public const int MAX_MENTIONS = 50;
 
 	/** Reactions that can be given to an announcement, database value => emoji */
 	public const array REACTIONS = [
@@ -84,7 +91,7 @@ class Manager {
 	 * @param bool $comments
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
 	 * @return Announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), or a time is invalid (code 6 to 8)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
 	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
 		$announcement = new Announcement();
@@ -116,7 +123,7 @@ class Manager {
 	 * @param string[] $groups
 	 * @param int $time Current time, used as publishing time when the schedule time is removed
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), or a time is invalid (code 6 to 8)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
 	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
 		// The schedule time of a published announcement can not be changed
@@ -181,7 +188,7 @@ class Manager {
 
 	/**
 	 * @param string[] $groups
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or the groups are not a list of existing group ids (code 5)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
 	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, ?string $level): void {
 		$subject = trim($subject);
@@ -211,9 +218,19 @@ class Manager {
 			}
 		}
 
+		$message = trim($message);
+		$plainMessage = trim($plainMessage);
+		if (mb_strlen($message) > self::MAX_MESSAGE_LENGTH || mb_strlen($plainMessage) > self::MAX_MESSAGE_LENGTH) {
+			throw new \InvalidArgumentException('The message is too long', 9);
+		}
+
+		if (count($this->parseMentions($message)) > self::MAX_MENTIONS) {
+			throw new \InvalidArgumentException('Too many mentions', 10);
+		}
+
 		$announcement->setSubject($subject);
-		$announcement->setMessage(trim($message));
-		$announcement->setPlainMessage(trim($plainMessage));
+		$announcement->setMessage($message);
+		$announcement->setPlainMessage($plainMessage);
 		$announcement->setGroupsEncode($groups);
 		$announcement->setLevel($level);
 	}
@@ -401,11 +418,8 @@ class Manager {
 	 * @return list<array{id: string, label: string}> Existing users mentioned in the message, longest id first
 	 */
 	public function getMentions(Announcement $announcement): array {
-		$comment = $this->commentsManager->create('users', $announcement->getUser(), 'announcement', (string)$announcement->getId());
-		$comment->setMessage($announcement->getMessage(), 0);
-
 		$mentions = [];
-		foreach ($comment->getMentions() as $mention) {
+		foreach ($this->parseMentions($announcement->getMessage()) as $mention) {
 			if ($mention['type'] !== 'user') {
 				continue;
 			}
@@ -415,6 +429,16 @@ class Manager {
 			}
 		}
 		return $mentions;
+	}
+
+	/**
+	 * @return list<array{type: string, id: string}> The different mentions of the message, of users and others
+	 */
+	protected function parseMentions(string $message): array {
+		// The comment is only used to parse the message, so its actor and object do not matter
+		$comment = $this->commentsManager->create('users', Application::APP_ID, 'announcement', '0');
+		$comment->setMessage($message, 0);
+		return $comment->getMentions();
 	}
 
 	/**

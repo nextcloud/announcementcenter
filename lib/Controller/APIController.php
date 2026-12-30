@@ -157,6 +157,8 @@ class APIController extends OCSController {
 			6 => $this->l->t('The publishing time is in the past'),
 			7 => $this->l->t('The deletion time is in the past'),
 			8 => $this->l->t('The deletion time is before the publishing time'),
+			9 => $this->l->t('The message is too long'),
+			10 => $this->l->t('Too many people are mentioned'),
 			default => $this->l->t('The subject is too long or empty'),
 		};
 	}

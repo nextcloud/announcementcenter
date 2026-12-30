@@ -66,6 +66,9 @@ Feature: announcements
       | groups | ["g*4000"] |
     Then the request fails with 400 and error "Too many groups selected"
     When user "admin" tries to announce "Hello" with
+      | message | a*32001 |
+    Then the request fails with 400 and error "The message is too long"
+    When user "admin" tries to announce "Hello" with
       | scheduleTime | 1000000000 |
     Then the request fails with 400 and error "The publishing time is in the past"
     When user "admin" tries to announce "Hello" with
