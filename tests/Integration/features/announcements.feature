@@ -39,13 +39,12 @@ Feature: announcements
       | Hello   | null   |
     And user "test2" sees no announcements
 
-  Scenario: Announcement to unknown groups is visible to everyone
-    When user "admin" announces "Hello" with
-      | groups | ["unknown"] |
-    Then user "admin" sees the following announcements
-      | subject | groups       |
-      | Hello   | ["everyone"] |
-    And user "test1" sees 1 announcements
+  Scenario: Announcement to unknown groups is rejected
+    When user "admin" tries to announce "Hello" with
+      | groups | ["group1", "unknown"] |
+    Then the request fails with 400 and error "A selected group does not exist"
+    And user "admin" sees no announcements
+    And user "test1" sees no announcements
 
   Scenario: Invalid announcements are rejected
     When user "admin" tries to announce ""
@@ -113,6 +112,9 @@ Feature: announcements
     When user "admin" tries to update announcement "Hello" with
       | groups | ["g*4000"] |
     Then the request fails with 400 and error "Too many groups selected"
+    When user "admin" tries to update announcement "Hello" with
+      | groups | ["unknown"] |
+    Then the request fails with 400 and error "A selected group does not exist"
     When user "admin" tries to update announcement "UNKNOWN"
     Then the request fails with 404
     When user "test1" tries to update announcement "Hello" with

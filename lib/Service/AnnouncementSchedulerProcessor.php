@@ -40,7 +40,10 @@ class AnnouncementSchedulerProcessor {
 			if ($ann->getScheduleTime() > $this->timeFactory->getTime()) {
 				break;
 			} //They are sorted and scheduled in the future
-			$this->manager->publishAnnouncement($ann);
+			if (!$this->manager->publishAnnouncement($ann)) {
+				$this->logger->error('Not publishing scheduled announcement #' . $ann->getId() . ': none of its groups exists anymore');
+				continue;
+			}
 			$this->mapper->resetScheduleTimeById($ann->getId());
 			$this->logger->info('Posted scheduled announcement: "' . $ann->getSubject() . '"');
 		}

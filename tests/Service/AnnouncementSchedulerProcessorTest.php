@@ -106,7 +106,8 @@ class AnnouncementSchedulerProcessorTest extends TestCase {
 
 		// publish part
 		$this->manager->expects($this->getMatcher($expectedPublish))
-			->method('publishAnnouncement');
+			->method('publishAnnouncement')
+			->willReturn(true);
 
 		$this->mapper->expects($this->getMatcher($expectedPublish))
 			->method('resetScheduleTimeById');
@@ -116,6 +117,24 @@ class AnnouncementSchedulerProcessorTest extends TestCase {
 			->method('delete');
 
 		// execute
+		$this->asp->doCron(null);
+	}
+
+	public function testDoCronKeepsAnnouncementScheduledWhenItsGroupsAreGone(): void {
+		$this->announcement->method('getScheduleTime')->willReturn(1);
+		$this->announcement->method('getId')->willReturn(1);
+		$this->timeFactory->method('getTime')->willReturn(2);
+		$this->mapper->method('getAnnouncementsScheduled')->willReturn([$this->announcement]);
+		$this->mapper->method('getAnnouncementsScheduledDelete')->willReturn([]);
+
+		$this->manager->expects($this->once())
+			->method('publishAnnouncement')
+			->willReturn(false);
+		$this->mapper->expects($this->never())
+			->method('resetScheduleTimeById');
+		$this->logger->expects($this->once())
+			->method('error');
+
 		$this->asp->doCron(null);
 	}
 }

@@ -84,7 +84,7 @@ class Manager {
 	 * @param bool $comments
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
 	 * @return Announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or a group does not exist (code 5)
 	 */
 	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
 		$announcement = new Announcement();
@@ -115,7 +115,7 @@ class Manager {
 	 * @param string[] $groups
 	 * @param int $time Current time, used as publishing time when the schedule time is removed
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or a group does not exist (code 5)
 	 */
 	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
 		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
@@ -156,7 +156,7 @@ class Manager {
 
 	/**
 	 * @param string[] $groups
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), or the level is unknown (code 4)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or a group does not exist (code 5)
 	 */
 	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, ?string $level): void {
 		$subject = trim($subject);
@@ -176,6 +176,12 @@ class Manager {
 			throw new \InvalidArgumentException('Invalid level', 4);
 		}
 
+		foreach ($groups as $group) {
+			if ($group !== 'everyone' && !$this->groupManager->groupExists($group)) {
+				throw new \InvalidArgumentException('Unknown group ' . $group, 5);
+			}
+		}
+
 		$announcement->setSubject($subject);
 		$announcement->setMessage(trim($message));
 		$announcement->setPlainMessage(trim($plainMessage));
@@ -183,20 +189,31 @@ class Manager {
 		$announcement->setLevel($level);
 	}
 
-	public function publishAnnouncement(Announcement $announcement) : void {
-		$this->addGroupLinks($announcement);
+	/**
+	 * @return bool False when the announcement was not published, because none of its groups exists anymore
+	 */
+	public function publishAnnouncement(Announcement $announcement): bool {
+		if ($this->addGroupLinks($announcement) === []) {
+			return false;
+		}
 		$this->queueNotifications($announcement);
 
 		$this->eventDispatcher->dispatchTyped(new AnnouncementPublished($announcement));
+		return true;
 	}
 
 	/**
-	 * Make the announcement visible to its existing groups, or to everyone when there is none
+	 * Make the announcement visible to its existing groups, or to everyone
+	 * when it has no groups or only "everyone"
 	 *
-	 * @return string[] The linked group ids
+	 * @return string[] The linked group ids, empty when none of the groups exists anymore
 	 */
 	protected function addGroupLinks(Announcement $announcement): array {
-		$groups = array_values(array_filter($announcement->getGroupsDecode(), $this->groupManager->groupExists(...))) ?: ['everyone'];
+		$requested = $announcement->getGroupsDecode();
+		$groups = array_values(array_filter($requested, $this->groupManager->groupExists(...)));
+		if ($groups === [] && array_diff($requested, ['everyone']) === []) {
+			$groups = ['everyone'];
+		}
 		foreach ($groups as $group) {
 			$this->addGroupLink($announcement, $group);
 		}

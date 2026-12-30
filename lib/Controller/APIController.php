@@ -149,6 +149,7 @@ class APIController extends OCSController {
 		return match ($e->getCode()) {
 			3 => $this->l->t('Too many groups selected'),
 			4 => $this->l->t('The level is invalid'),
+			5 => $this->l->t('A selected group does not exist'),
 			default => $this->l->t('The subject is too long or empty'),
 		};
 	}

@@ -440,6 +440,7 @@ class APIControllerTest extends TestCase {
 			[str_repeat('a', 513), 1, ['error' => 'The subject is too long or empty']],
 			['subject', 3, ['error' => 'Too many groups selected']],
 			['subject', 4, ['error' => 'The level is invalid']],
+			['subject', 5, ['error' => 'A selected group does not exist']],
 		];
 	}
 

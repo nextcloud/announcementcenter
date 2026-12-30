@@ -12,6 +12,7 @@ use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
 use OCA\AnnouncementCenter\Model\AnnouncementMapper;
+use OCA\AnnouncementCenter\Model\Group;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Model\ReactionMapper;
@@ -362,6 +363,8 @@ class ManagerTest extends TestCase {
 	public function testAnnounceManyGroups(): void {
 		$groups = array_map(static fn (int $i): string => $i . '_' . str_repeat('g', 60), range(1, 50));
 
+		$this->groupManager->method('groupExists')
+			->willReturn(true);
 		$this->announcementMapper->expects(self::once())
 			->method('insert');
 
@@ -375,6 +378,65 @@ class ManagerTest extends TestCase {
 		$this->expectExceptionMessage('Too many groups');
 		$this->expectExceptionCode(3);
 		$this->manager->announce('foo', '', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
+	}
+
+	public function testAnnounceUnknownGroup(): void {
+		$this->groupManager->method('groupExists')
+			->willReturnMap([['gid1', true], ['typo', false]]);
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(5);
+		$this->manager->announce('foo', '', '', '', 0, ['gid1', 'typo'], false, 7);
+	}
+
+	public function testUpdateUnknownGroup(): void {
+		$announcement = new Announcement();
+		$this->announcementMapper->expects(self::never())
+			->method('update');
+		$this->groupMapper->expects(self::never())
+			->method('deleteGroupsForAnnouncement');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(5);
+		$this->manager->update($announcement, 'foo', '', '', ['typo'], true, true, 0, 2000);
+	}
+
+	public static function dataPublishAnnouncement(): array {
+		return [
+			'no groups' => [[], [], ['everyone']],
+			'everyone' => [['everyone'], [], ['everyone']],
+			'existing groups' => [['gid1', 'gid2'], ['gid1', 'gid2'], ['gid1', 'gid2']],
+			'one group deleted' => [['gid1', 'gid2'], ['gid2'], ['gid2']],
+			'all groups deleted' => [['gid1', 'gid2'], [], []],
+			'everyone and a deleted group' => [['everyone', 'gid1'], [], []],
+		];
+	}
+
+	#[DataProvider('dataPublishAnnouncement')]
+	public function testPublishAnnouncement(array $groups, array $existingGroups, array $expectedLinks): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setNotTypes(7);
+		$announcement->setGroupsEncode($groups);
+		$this->groupManager->method('groupExists')
+			->willReturnCallback(static fn (string $gid): bool => in_array($gid, $existingGroups, true));
+
+		$links = [];
+		$this->groupMapper->method('insert')
+			->willReturnCallback(static function (Group $group) use (&$links): Group {
+				$links[] = $group->getGroup();
+				return $group;
+			});
+		$published = $expectedLinks !== [];
+		$this->jobList->expects($published ? self::once() : self::never())
+			->method('add');
+		$this->eventDispatcher->expects($published ? self::once() : self::never())
+			->method('dispatchTyped');
+
+		self::assertSame($published, $this->manager->publishAnnouncement($announcement));
+		self::assertSame($expectedLinks, $links);
 	}
 
 	public function testAnnounceLevel(): void {
