@@ -232,6 +232,7 @@ class Manager {
 		if (!array_is_list($groups) || array_filter($groups, is_string(...)) !== $groups) {
 			throw new \InvalidArgumentException('Invalid groups', 5);
 		}
+		$groups = array_values(array_unique($groups));
 
 		if (strlen(json_encode($groups, JSON_THROW_ON_ERROR)) > self::MAX_GROUPS_LENGTH) {
 			throw new \InvalidArgumentException('Too many groups', 3);
