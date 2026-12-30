@@ -369,7 +369,7 @@ class APIControllerTest extends TestCase {
 			->method('announce')
 			->willReturn($announcement);
 
-		$this->getController()->add('subject', 'message', 'message', ['gid1', 'gid2'], true, true, true, false);
+		$this->getController()->add('subject', 'message', ['gid1', 'gid2'], true, true, true, false);
 
 		self::assertCount(1, $this->auditEvents);
 		self::assertSame('Announcement %s was created for groups %s', $this->auditEvents[0]->getLogMessage());
@@ -420,14 +420,14 @@ class APIControllerTest extends TestCase {
 		$isCalled = $isAdmin && $visible && $canManage && $canAnnounceTo;
 		$update = $this->manager->expects($isCalled ? self::once() : self::never())
 			->method('update')
-			->with($announcement, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, 5, 2000, 3000, 4000, true, 'warning');
+			->with($announcement, 'new subject', 'new message', ['gid1', 'gid2'], true, false, 5, 2000, 3000, 4000, true, 'warning');
 		if ($exception) {
 			$update->willThrowException($exception);
 		} else {
 			$update->willReturn($announcement);
 		}
 
-		$response = $this->getController()->update(7, 'new subject', 'new message', 'new plain', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true, 'warning');
+		$response = $this->getController()->update(7, 'new subject', 'new message', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true, 'warning');
 
 		self::assertSame($statusCode, $response->getStatus());
 		if ($statusCode !== Http::STATUS_OK) {
@@ -468,12 +468,12 @@ class APIControllerTest extends TestCase {
 
 		$this->manager->expects(self::once())
 			->method('announce')
-			->with($subject, '', '', 'author', self::anything())
+			->with($subject, '', 'author', self::anything())
 			->willThrowException(new \InvalidArgumentException('', $code));
 
 		$controller = $this->getController();
 
-		$response = $controller->add($subject, '', '', [], true, true, true, true);
+		$response = $controller->add($subject, '', [], true, true, true, true);
 
 		self::assertInstanceOf(DataResponse::class, $response);
 		self::assertSame($expectedData, $response->getData());
@@ -481,7 +481,7 @@ class APIControllerTest extends TestCase {
 	}
 
 	public static function dataDeniedRequestsAreLogged(): array {
-		$content = ['subject', '', '', ['gid1'], true, true, true, true];
+		$content = ['subject', '', ['gid1'], true, true, true, true];
 		return [
 			'add, no poster' => [false, false, false, 'add', $content, 'post an announcement'],
 			'add, foreign group' => [true, true, false, 'add', $content, 'post an announcement to groups they are not a member of'],
@@ -529,7 +529,7 @@ class APIControllerTest extends TestCase {
 
 		$controller = $this->getController();
 
-		$response = $controller->add('subject', '', '', [], true, true, true, true);
+		$response = $controller->add('subject', '', [], true, true, true, true);
 
 		self::assertInstanceOf(DataResponse::class, $response);
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
@@ -545,7 +545,7 @@ class APIControllerTest extends TestCase {
 		$this->manager->expects(self::never())
 			->method('announce');
 
-		$response = $this->getController()->add('subject', '', '', ['gid1'], true, true, true, true);
+		$response = $this->getController()->add('subject', '', ['gid1'], true, true, true, true);
 
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 		self::assertSame(['error' => 'You can only announce to groups you are a member of'], $response->getData());

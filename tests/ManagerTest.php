@@ -230,7 +230,7 @@ class ManagerTest extends TestCase {
 		$this->eventDispatcher->expects(self::once())
 			->method('dispatchTyped');
 
-		$this->manager->announce('foo', 'bar', 'baz', 'admin', 0, [], false, 0);
+		$this->manager->announce('foo', 'bar', 'admin', 0, [], false, 0);
 	}
 
 	protected function getAnnouncementToUpdate(?int $scheduleTime): Announcement {
@@ -281,12 +281,12 @@ class ManagerTest extends TestCase {
 			});
 
 		// Published announcements keep their notification options, schedule and publishing time
-		$this->manager->update($announcement, ' new subject ', 'new message', 'new plain', $groups, true, false, 0, 2000, 3000, 4000, $notify);
+		$this->manager->update($announcement, ' new subject ', 'new message', $groups, true, false, 0, 2000, 3000, 4000, $notify);
 
 		self::assertSame($expectedJob === null ? [] : [$expectedJob], $jobs);
 		self::assertSame('new subject', $announcement->getSubject());
 		self::assertSame('new message', $announcement->getMessage());
-		self::assertSame('new plain', $announcement->getPlainMessage());
+		self::assertSame('new message', $announcement->getPlainMessage());
 		self::assertSame($groups, $announcement->getGroupsDecode());
 		self::assertSame(1, $announcement->getAllowComments());
 		self::assertSame(0, $announcement->getAllowReactions());
@@ -309,7 +309,7 @@ class ManagerTest extends TestCase {
 			->method('update')
 			->with($announcement);
 
-		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 2, 2000, 3000, null, true);
+		$this->manager->update($announcement, 'subject', '', ['gid1'], true, true, 2, 2000, 3000, null, true);
 
 		self::assertSame(3000, $announcement->getScheduleTime());
 		self::assertSame(2, $announcement->getNotTypes());
@@ -326,7 +326,7 @@ class ManagerTest extends TestCase {
 		$this->eventDispatcher->expects(self::once())
 			->method('dispatchTyped');
 
-		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 2, 2000);
+		$this->manager->update($announcement, 'subject', '', ['gid1'], true, true, 2, 2000);
 
 		self::assertNull($announcement->getScheduleTime());
 		self::assertSame(2000, $announcement->getTime());
@@ -338,7 +338,7 @@ class ManagerTest extends TestCase {
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionCode(2);
-		$this->manager->update($this->getAnnouncementToUpdate(null), ' ', '', '', [], true, true, 0, 2000);
+		$this->manager->update($this->getAnnouncementToUpdate(null), ' ', '', [], true, true, 0, 2000);
 	}
 
 	public function testGetAnnouncementNotExist(): void {
@@ -355,14 +355,14 @@ class ManagerTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid subject');
 		$this->expectExceptionCode(2);
-		$this->manager->announce('', '', '', '', 0, [], false, 7);
+		$this->manager->announce('', '', '', 0, [], false, 7);
 	}
 
 	public function testAnnounceSubjectTooLong(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid subject');
 		$this->expectExceptionCode(1);
-		$this->manager->announce(str_repeat('a', 513), '', '', '', 0, [], false, 7);
+		$this->manager->announce(str_repeat('a', 513), '', '', 0, [], false, 7);
 	}
 
 	public function testAnnounceManyGroups(): void {
@@ -373,7 +373,7 @@ class ManagerTest extends TestCase {
 		$this->announcementMapper->expects(self::once())
 			->method('insert');
 
-		$announcement = $this->manager->announce('foo', 'bar', 'baz', 'admin', 0, $groups, false, 0, 2000000000);
+		$announcement = $this->manager->announce('foo', 'bar', 'admin', 0, $groups, false, 0, 2000000000);
 
 		self::assertSame($groups, $announcement->getGroupsDecode());
 	}
@@ -382,7 +382,7 @@ class ManagerTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Too many groups');
 		$this->expectExceptionCode(3);
-		$this->manager->announce('foo', '', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
+		$this->manager->announce('foo', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
 	}
 
 	public function testAnnounceUnknownGroup(): void {
@@ -393,7 +393,7 @@ class ManagerTest extends TestCase {
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionCode(5);
-		$this->manager->announce('foo', '', '', '', 0, ['gid1', 'typo'], false, 7);
+		$this->manager->announce('foo', '', '', 0, ['gid1', 'typo'], false, 7);
 	}
 
 	public static function dataAnnounceInvalidGroups(): array {
@@ -413,7 +413,7 @@ class ManagerTest extends TestCase {
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionCode(5);
-		$this->manager->announce('foo', '', '', '', 0, $groups, false, 7);
+		$this->manager->announce('foo', '', '', 0, $groups, false, 7);
 	}
 
 	public function testUpdateUnknownGroup(): void {
@@ -425,7 +425,7 @@ class ManagerTest extends TestCase {
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionCode(5);
-		$this->manager->update($announcement, 'foo', '', '', ['typo'], true, true, 0, 2000);
+		$this->manager->update($announcement, 'foo', '', ['typo'], true, true, 0, 2000);
 	}
 
 	public static function dataPublishAnnouncement(): array {
@@ -483,7 +483,7 @@ class ManagerTest extends TestCase {
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionCode($code);
-		$this->manager->announce('foo', '', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
+		$this->manager->announce('foo', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
 	}
 
 	public static function dataAnnounceValidTimes(): array {
@@ -500,7 +500,7 @@ class ManagerTest extends TestCase {
 		$this->announcementMapper->expects(self::once())
 			->method('insert');
 
-		$this->manager->announce('foo', '', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
+		$this->manager->announce('foo', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
 	}
 
 	public static function dataUpdateTimes(): array {
@@ -527,20 +527,19 @@ class ManagerTest extends TestCase {
 			$this->expectException(\InvalidArgumentException::class);
 			$this->expectExceptionCode($code);
 		}
-		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 0, 2000, $scheduleTime, $deleteTime);
+		$this->manager->update($announcement, 'subject', '', ['gid1'], true, true, 0, 2000, $scheduleTime, $deleteTime);
 	}
 
 	public static function dataAnnounceMessageLength(): array {
 		$max = str_repeat('ä', Manager::MAX_MESSAGE_LENGTH);
 		return [
-			'maximum length' => [' ' . $max . ' ', $max, false],
-			'message too long' => [$max . 'a', '', true],
-			'plain message too long' => ['', $max . 'a', true],
+			'maximum length' => [' ' . $max . ' ', false],
+			'message too long' => [$max . 'a', true],
 		];
 	}
 
 	#[DataProvider('dataAnnounceMessageLength')]
-	public function testAnnounceMessageLength(string $message, string $plainMessage, bool $tooLong): void {
+	public function testAnnounceMessageLength(string $message, bool $tooLong): void {
 		$this->announcementMapper->expects($tooLong ? self::never() : self::once())
 			->method('insert');
 
@@ -548,7 +547,7 @@ class ManagerTest extends TestCase {
 			$this->expectException(\InvalidArgumentException::class);
 			$this->expectExceptionCode(9);
 		}
-		$this->manager->announce('foo', $message, $plainMessage, 'admin', 0, [], false, 0);
+		$this->manager->announce('foo', $message, 'admin', 0, [], false, 0);
 	}
 
 	public static function dataAnnounceMentions(): array {
@@ -571,11 +570,32 @@ class ManagerTest extends TestCase {
 			$this->expectException(\InvalidArgumentException::class);
 			$this->expectExceptionCode(10);
 		}
-		$this->manager->announce('foo', 'bar', 'baz', 'admin', 0, [], false, 0);
+		$this->manager->announce('foo', 'bar', 'admin', 0, [], false, 0);
+	}
+
+	public static function dataAnnouncePlainMessage(): array {
+		return [
+			'plain text' => ["Hello\n\nWorld", "Hello\n\nWorld"],
+			'emphasis' => ['**bold** __bold__ *italic* _italic_ ***both*** ~~gone~~', 'bold bold italic italic both gone'],
+			'headings and rulers' => ["# Title\n\n---\n\n## Sub title\ntext", "Title\n\nSub title\ntext"],
+			'lists and quotes stay' => ["* one\n- two\n1. three\n> quote", "* one\n- two\n1. three\n> quote"],
+			'link stays, image becomes its text' => ['[site](https://example.com/a_b_c) ![logo](https://example.com/logo.png)', '[site](https://example.com/a_b_c) logo'],
+			'code keeps its content' => ["`**inline**` and\n```php\n**fenced** _code_\n```\ndone", "**inline** and\n**fenced** _code_\ndone"],
+			'markers inside words stay' => ['snake_case_name 2*3*4 @user_name_x', 'snake_case_name 2*3*4 @user_name_x'],
+			'unmatched markers stay' => ['5 * 3 and **open', '5 * 3 and **open'],
+		];
+	}
+
+	#[DataProvider('dataAnnouncePlainMessage')]
+	public function testAnnouncePlainMessage(string $message, string $expected): void {
+		$announcement = $this->manager->announce('foo', $message, 'admin', 0, [], false, 0);
+
+		self::assertSame($message, $announcement->getMessage());
+		self::assertSame($expected, $announcement->getPlainMessage());
 	}
 
 	public function testAnnounceLevel(): void {
-		$announcement = $this->manager->announce('foo', '', '', 'admin', 0, [], false, 0, 2000000000, null, true, 'warning');
+		$announcement = $this->manager->announce('foo', '', 'admin', 0, [], false, 0, 2000000000, null, true, 'warning');
 
 		self::assertSame('warning', $announcement->getLevel());
 	}
@@ -587,14 +607,14 @@ class ManagerTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid level');
 		$this->expectExceptionCode(4);
-		$this->manager->announce('foo', '', '', 'admin', 0, [], false, 0, null, null, true, 'critical');
+		$this->manager->announce('foo', '', 'admin', 0, [], false, 0, null, null, true, 'critical');
 	}
 
 	public function testUpdateResetsLevel(): void {
 		$announcement = $this->getAnnouncementToUpdate(3000);
 		$announcement->setLevel('error');
 
-		$this->manager->update($announcement, 'foo', '', '', [], false, false, 0, 2000, 3000);
+		$this->manager->update($announcement, 'foo', '', [], false, false, 0, 2000, 3000);
 
 		self::assertNull($announcement->getLevel());
 	}

@@ -54,7 +54,6 @@ async function searchGroups(search) {
  *
  * @param {string} subject Short title of the announcement
  * @param {string} message Markdown body of the announcement
- * @param {string} plainMessage Plain body of the announcement
  * @param {string[]} groups List of groups that can read the announcement
  * @param {boolean} activities Should activities be generated
  * @param {boolean} notifications Should notifications be generated
@@ -66,11 +65,10 @@ async function searchGroups(search) {
  * @param {string|null} level Highlight the subject as info, success, warning or error
  * @return {object} The axios response
  */
-async function postAnnouncement(subject, message, plainMessage, groups, activities, notifications, emails, comments, scheduleTime = null, deleteTime = null, reactions = true, level = null) {
+async function postAnnouncement(subject, message, groups, activities, notifications, emails, comments, scheduleTime = null, deleteTime = null, reactions = true, level = null) {
 	return axios.post(generateOcsUrl('apps/announcementcenter/api/v1/announcements'), {
 		subject,
 		message,
-		plainMessage,
 		groups,
 		activities,
 		notifications,

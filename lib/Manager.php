@@ -37,11 +37,14 @@ class Manager {
 	/** Maximum length of the JSON encoded list of group ids of an announcement */
 	public const int MAX_GROUPS_LENGTH = 4000;
 
-	/** Maximum number of characters of the message and of the plain message of an announcement */
+	/** Maximum number of characters of the message of an announcement */
 	public const int MAX_MESSAGE_LENGTH = 32000;
 
 	/** Maximum number of different mentions in the message of an announcement */
 	public const int MAX_MENTIONS = 50;
+
+	/** Matches fenced code blocks and inline code of a markdown message */
+	protected const string CODE_PATTERN = '/(^```.*?(?:^```|\z)|^~~~.*?(?:^~~~|\z)|`[^`\n]*`)/sm';
 
 	/** Reactions that can be given to an announcement, database value => emoji */
 	public const array REACTIONS = [
@@ -84,7 +87,6 @@ class Manager {
 	/**
 	 * @param string $subject
 	 * @param string $message
-	 * @param string $plainMessage
 	 * @param string $user
 	 * @param int $time Current time
 	 * @param string[] $groups
@@ -93,10 +95,10 @@ class Manager {
 	 * @return Announcement
 	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
-	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
+	public function announce(string $subject, string $message, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
 		$announcement = new Announcement();
 		$this->validateTimes($announcement, $time, $scheduledTime, $deleteTime);
-		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
+		$this->setContent($announcement, $subject, $message, $groups, $level);
 		$announcement->setUser($user);
 		$announcement->setTime($time);
 		$announcement->setAllowComments((int)$comments);
@@ -125,10 +127,10 @@ class Manager {
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
 	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
-	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
+	public function update(Announcement $announcement, string $subject, string $message, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
 		// The schedule time of a published announcement can not be changed
 		$this->validateTimes($announcement, $time, $announcement->getScheduleTime() ? $scheduledTime : null, $deleteTime);
-		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
+		$this->setContent($announcement, $subject, $message, $groups, $level);
 		$announcement->setAllowComments((int)$comments);
 		$announcement->setAllowReactions((int)$reactions);
 		$announcement->setDeleteTime($deleteTime);
@@ -190,7 +192,7 @@ class Manager {
 	 * @param string[] $groups
 	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), the message is too long (code 9), or it has too many mentions (code 10)
 	 */
-	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, ?string $level): void {
+	protected function setContent(Announcement $announcement, string $subject, string $message, array $groups, ?string $level): void {
 		$subject = trim($subject);
 		if (isset($subject[512])) {
 			throw new \InvalidArgumentException('Invalid subject', 1);
@@ -219,8 +221,7 @@ class Manager {
 		}
 
 		$message = trim($message);
-		$plainMessage = trim($plainMessage);
-		if (mb_strlen($message) > self::MAX_MESSAGE_LENGTH || mb_strlen($plainMessage) > self::MAX_MESSAGE_LENGTH) {
+		if (mb_strlen($message) > self::MAX_MESSAGE_LENGTH) {
 			throw new \InvalidArgumentException('The message is too long', 9);
 		}
 
@@ -230,7 +231,7 @@ class Manager {
 
 		$announcement->setSubject($subject);
 		$announcement->setMessage($message);
-		$announcement->setPlainMessage($plainMessage);
+		$announcement->setPlainMessage($this->plainifyMessage($message));
 		$announcement->setGroupsEncode($groups);
 		$announcement->setLevel($level);
 	}
@@ -432,6 +433,41 @@ class Manager {
 	}
 
 	/**
+	 * Plain text version of the markdown message, used for emails.
+	 *
+	 * Removes the common markers for headings, emphasis, images and code.
+	 * Lists, quotes and links stay as they are. It does not cover the full
+	 * markdown syntax, markers it does not know are kept as text.
+	 */
+	protected function plainifyMessage(string $message): string {
+		// Odd parts are fenced code blocks and inline code, which only lose their fences
+		$parts = preg_split(self::CODE_PATTERN, $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
+		foreach ($parts as $i => $part) {
+			if ($i % 2 === 1) {
+				$parts[$i] = preg_match('/^(?:```|~~~)/', $part)
+					? preg_replace('/\A(?:```|~~~).*\n?|\n?^(?:```|~~~)\z/m', '', $part)
+					: trim($part, '`');
+				continue;
+			}
+
+			$parts[$i] = preg_replace([
+				// Images are replaced by their description
+				'/!\[([^\]]*)\]\([^)]*\)/',
+				// Headings
+				'/^#{1,6}[ \t]+/m',
+				// Horizontal rulers
+				'/^[ \t]*(?:[-*_][ \t]*){3,}$\n*/m',
+				// Bold, italic and strikethrough, but no markers inside of words
+				'/(?<!\w)(\*\*|__)(?=\S)(.+?)(?<=\S)\1(?!\w)/s',
+				'/(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?![\w*])/',
+				'/(?<![\w_])_(?=[^\s_])([^_\n]+?)(?<=\S)_(?![\w_])/',
+				'/~~(?=\S)(.+?)(?<=\S)~~/s',
+			], ['$1', '', '', '$2', '$1', '$1', '$1'], $part) ?? $part;
+		}
+		return trim(implode('', $parts));
+	}
+
+	/**
 	 * @return list<array{type: string, id: string}> The different mentions of the message, of users and others
 	 */
 	protected function parseMentions(string $message): array {
@@ -484,7 +520,7 @@ class Manager {
 		}
 
 		// Odd parts are fenced code blocks and inline code, where mentions stay as text
-		$parts = preg_split('/(^```.*?(?:^```|\z)|^~~~.*?(?:^~~~|\z)|`[^`\n]*`)/sm', $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
+		$parts = preg_split(self::CODE_PATTERN, $message, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$message];
 		foreach ($parts as $i => $part) {
 			if ($i % 2 === 0) {
 				$parts[$i] = (string)preg_replace_callback('/\B@("[^"]+"|[a-z0-9_\-@.\']+)/i', static function (array $match) use ($labels, $replace): string {

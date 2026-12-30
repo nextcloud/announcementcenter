@@ -61,7 +61,7 @@ class APIController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/announcements')]
-	public function add(string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): DataResponse {
+	public function add(string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return $this->denied('post an announcement', ['message' => 'Logged in user must be an admin']);
 		}
@@ -73,7 +73,7 @@ class APIController extends OCSController {
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
 		try {
-			$announcement = $this->manager->announce($subject, $message, $plainMessage, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, $reactions, $level);
+			$announcement = $this->manager->announce($subject, $message, $userId, $this->timeFactory->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, $reactions, $level);
 		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
 				['error' => $this->getErrorMessage($e)],
@@ -97,7 +97,7 @@ class APIController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/announcements/{id}')]
-	public function update(int $id, string $subject, string $message, string $plainMessage, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false, ?string $level = null): DataResponse {
+	public function update(int $id, string $subject, string $message, array $groups, bool $activities, bool $notifications, bool $emails, bool $comments, ?int $scheduleTime = null, ?int $deleteTime = null, bool $reactions = true, bool $notify = false, ?string $level = null): DataResponse {
 		if (!$this->manager->checkIsAdmin()) {
 			return $this->denied('update announcement ' . $id, ['message' => 'Logged in user must be an admin']);
 		}
@@ -116,7 +116,7 @@ class APIController extends OCSController {
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
 		try {
-			$announcement = $this->manager->update($announcement, $subject, $message, $plainMessage, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify, $level);
+			$announcement = $this->manager->update($announcement, $subject, $message, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify, $level);
 		} catch (InvalidArgumentException $e) {
 			return new DataResponse(
 				['error' => $this->getErrorMessage($e)],

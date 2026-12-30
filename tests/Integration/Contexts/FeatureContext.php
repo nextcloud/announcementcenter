@@ -229,7 +229,6 @@ class FeatureContext implements Context {
 		return array_map($this->parseValue(...), $options?->getRowsHash() ?? []) + [
 			'subject' => $subject,
 			'message' => '',
-			'plainMessage' => '',
 			'groups' => [],
 			'activities' => false,
 			'notifications' => false,

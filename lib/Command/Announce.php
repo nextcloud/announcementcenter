@@ -111,11 +111,6 @@ class Announce extends Command {
 			);
 	}
 
-	private function plainifyMessage(string $message) {
-		# TODO use Parsedown or Markdownify here
-		return $message;
-	}
-
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		// required
@@ -156,11 +151,10 @@ class Announce extends Command {
 			return 2;
 		}
 
-		$plainMessage = $this->plainifyMessage($message);
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
 		try {
-			$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'), $level);
+			$result = $this->manager->announce($subject, $message, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'), $level);
 		} catch (\InvalidArgumentException $e) {
 			$output->writeln($e->getMessage());
 			return 2;

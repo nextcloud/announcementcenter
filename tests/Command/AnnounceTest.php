@@ -190,7 +190,7 @@ class AnnounceTest extends TestCase {
 			->willReturn(10);
 		$this->manager->expects($this->once())
 			->method('announce')
-			->with('subject', 'message', 'message', 'author', 10, ['everyone'], false, self::anything(), 5, null)
+			->with('subject', 'message', 'author', 10, ['everyone'], false, self::anything(), 5, null)
 			->willThrowException(new \InvalidArgumentException('The publishing time is in the past', 6));
 		$this->output->expects($this->once())
 			->method('writeln')
@@ -207,7 +207,7 @@ class AnnounceTest extends TestCase {
 			->willReturn($this->createUser(true));
 		$this->manager->expects($this->once())
 			->method('announce')
-			->with('subject', 'message', 'message', 'author', self::anything(), ['everyone'], false, self::anything(), null, null, true, 'error');
+			->with('subject', 'message', 'author', self::anything(), ['everyone'], false, self::anything(), null, null, true, 'error');
 
 		self::assertSame(0, self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]));
 	}

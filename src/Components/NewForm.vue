@@ -115,8 +115,6 @@ import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import debounce from 'debounce'
-import { remark } from 'remark'
-import strip from 'strip-markdown'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActions from '@nextcloud/vue/components/NcActions'
@@ -294,12 +292,6 @@ export default {
 				return group.id
 			})
 
-			const plainMessage = await remark()
-				.use(strip, {
-					keep: ['blockquote', 'link', 'listItem'],
-				})
-				.process(this.message)
-
 			// time in seconds
 			const scheduleTime = new Date(this.scheduleTime).getTime() / 1000
 			const deleteTime = new Date(this.deleteTime).getTime() / 1000
@@ -309,7 +301,6 @@ export default {
 					? await updateAnnouncement(this.announcement.id, {
 							subject: this.subject,
 							message: this.message,
-							plainMessage: plainMessage.value,
 							groups,
 							activities: this.createActivities,
 							notifications: this.createNotifications,
@@ -324,7 +315,6 @@ export default {
 					: await postAnnouncement(
 							this.subject,
 							this.message,
-							plainMessage.value,
 							groups,
 							this.createActivities,
 							this.createNotifications,
