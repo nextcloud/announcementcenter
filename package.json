@@ -9,8 +9,8 @@
     "dev": "NODE_ENV=development webpack --progress",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
-    "stylelint": "stylelint css/*.css css/*.scss src/**/*.scss src/**/*.vue",
-    "stylelint:fix": "stylelint css/*.css css/*.scss src/**/*.scss src/**/*.vue --fix",
+    "stylelint": "stylelint \"css/*.css\" \"css/*.scss\" \"src/**/*.scss\" \"src/**/*.vue\"",
+    "stylelint:fix": "stylelint \"css/*.css\" \"css/*.scss\" \"src/**/*.scss\" \"src/**/*.vue\" --fix",
     "watch": "NODE_ENV=development webpack --progress --watch"
   },
   "browserslist": [

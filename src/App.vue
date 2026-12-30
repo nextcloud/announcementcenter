@@ -290,6 +290,7 @@ export default {
 	overflow: hidden auto;
 	height: 100%;
 }
+
 :deep(.empty-content__icon span) {
 	width: 64px;
 	height: 64px;
