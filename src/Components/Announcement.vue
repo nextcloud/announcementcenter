@@ -53,8 +53,9 @@
 
 					<NcChip
 						v-if="isAdmin"
-						:text="isVisibleToEveryone ? t('announcementcenter', 'Everyone') : t('announcementcenter', 'Restricted')"
+						:text="isVisibleToEveryone ? t('announcementcenter', 'Everyone') : (hasNoAudience ? t('announcementcenter', 'Nobody') : t('announcementcenter', 'Restricted'))"
 						noClose
+						:variant="hasNoAudience ? 'error' : undefined"
 						:title="visibilityLabel">
 						<template #icon>
 							<IconWeb v-if="isVisibleToEveryone" :size="16" />
@@ -387,15 +388,20 @@ export default {
 		},
 
 		isVisibleToEveryone() {
+			return this.groups.some(({ id }) => id === 'everyone')
+		},
+
+		hasNoAudience() {
 			return this.groups.length === 0
-				|| this.groups.filter(({ id }) => {
-					return id === 'everyone'
-				}).length === 1
 		},
 
 		visibilityLabel() {
 			if (this.isVisibleToEveryone) {
 				return t('announcementcenter', 'visible to everyone')
+			}
+
+			if (this.hasNoAudience) {
+				return t('announcementcenter', 'not visible to anyone, the groups do not exist anymore')
 			}
 
 			if (this.groups.length === 1) {

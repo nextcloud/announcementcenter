@@ -133,12 +133,17 @@ class Manager {
 	 * @param string[] $groups
 	 * @param int $time Current time, used as publishing time when the schedule time is removed
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), or it has too many mentions (code 10)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), a time is invalid (code 6 to 8), the message is too long (code 9), it has too many mentions (code 10), or no groups are given although all groups of the announcement were deleted (code 11)
 	 */
 	public function update(Announcement $announcement, string $subject, string $message, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
+		$lostAudience = $groups === [] && $this->hasLostAudience($announcement);
 		// The schedule time of a published announcement can not be changed
 		$this->validateTimes($announcement, $time, $announcement->getScheduleTime() ? $scheduledTime : null, $deleteTime);
 		$this->setContent($announcement, $subject, $message, $groups, $level);
+		if ($lostAudience) {
+			// An empty list would silently widen the audience to everyone
+			throw new \InvalidArgumentException('The groups of the announcement do not exist anymore', 11);
+		}
 		$announcement->setAllowComments((int)$comments);
 		$announcement->setAllowReactions((int)$reactions);
 		$announcement->setDeleteTime($deleteTime);
@@ -227,6 +232,7 @@ class Manager {
 		if (!array_is_list($groups) || array_filter($groups, is_string(...)) !== $groups) {
 			throw new \InvalidArgumentException('Invalid groups', 5);
 		}
+		$groups = array_values(array_unique($groups));
 
 		if (strlen(json_encode($groups, JSON_THROW_ON_ERROR)) > self::MAX_GROUPS_LENGTH) {
 			throw new \InvalidArgumentException('Too many groups', 3);
@@ -288,15 +294,33 @@ class Manager {
 	 * @return string[] The linked group ids, empty when none of the groups exists anymore
 	 */
 	protected function addGroupLinks(Announcement $announcement): array {
+		$groups = $this->getExistingGroups($announcement);
+		foreach ($groups as $group) {
+			$this->addGroupLink($announcement, $group);
+		}
+		return $groups;
+	}
+
+	/**
+	 * @return string[] The existing groups the announcement is meant for, "everyone" when
+	 *                  it has no groups, empty when none of its groups exists anymore
+	 */
+	protected function getExistingGroups(Announcement $announcement): array {
 		$requested = $announcement->getGroupsDecode();
 		$groups = array_values(array_filter($requested, $this->groupManager->groupExists(...)));
 		if ($groups === [] && array_diff($requested, ['everyone']) === []) {
 			$groups = ['everyone'];
 		}
-		foreach ($groups as $group) {
-			$this->addGroupLink($announcement, $group);
-		}
 		return $groups;
+	}
+
+	/**
+	 * Whether all groups of the announcement were deleted, so nobody can see it
+	 */
+	public function hasLostAudience(Announcement $announcement): bool {
+		return $announcement->getScheduleTime()
+			? $this->getExistingGroups($announcement) === []
+			: $this->getGroups($announcement) === [];
 	}
 
 	/**

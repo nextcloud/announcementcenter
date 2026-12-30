@@ -79,11 +79,11 @@ class Notifier implements INotifier {
 			throw new AlreadyProcessedException();
 		}
 
-		$params = $notification->getSubjectParameters();
-		// Scheduled announcements of deleted users are published without author
-		$author = $params[0] === ''
+		// The author stored in the notification could be a new user with the id of a deleted one
+		$uid = $announcement->getUser();
+		$author = $uid === ''
 			? ['type' => 'highlight', 'id' => 'deleted_users', 'name' => $l->t('Deleted user')]
-			: ['type' => 'user', 'id' => $params[0], 'name' => $this->userManager->getDisplayName($params[0]) ?? $params[0]];
+			: ['type' => 'user', 'id' => $uid, 'name' => $this->userManager->getDisplayName($uid) ?? $uid];
 
 		$link = $this->urlGenerator->linkToRouteAbsolute('announcementcenter.page.index', [
 			'announcement' => $notification->getObjectId(),

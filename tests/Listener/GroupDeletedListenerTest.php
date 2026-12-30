@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\AnnouncementCenter\Tests\Listener;
 
 use OCA\AnnouncementCenter\Listener\GroupDeletedListener;
+use OCA\AnnouncementCenter\Model\AnnouncementMapper;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use OCP\AppFramework\Services\IAppConfig;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 
 class GroupDeletedListenerTest extends TestCase {
 	protected GroupMapper&MockObject $groupMapper;
+	protected AnnouncementMapper&MockObject $announcementMapper;
 	protected IAppConfig&MockObject $appConfig;
 	protected GroupDeletedListener $listener;
 
@@ -27,7 +29,8 @@ class GroupDeletedListenerTest extends TestCase {
 
 		$this->groupMapper = $this->createMock(GroupMapper::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->listener = new GroupDeletedListener($this->groupMapper, $this->appConfig);
+		$this->announcementMapper = $this->createMock(AnnouncementMapper::class);
+		$this->listener = new GroupDeletedListener($this->groupMapper, $this->announcementMapper, $this->appConfig);
 	}
 
 	public static function dataHandle(): array {
@@ -45,6 +48,9 @@ class GroupDeletedListenerTest extends TestCase {
 
 		$this->groupMapper->expects(self::once())
 			->method('deleteForGroup')
+			->with('gid1');
+		$this->announcementMapper->expects(self::once())
+			->method('removeGroupFromScheduled')
 			->with('gid1');
 		$this->appConfig->method('getAppValueArray')
 			->with('admin_groups', ['admin'])

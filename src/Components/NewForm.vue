@@ -183,7 +183,9 @@ export default {
 
 			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
 			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
-			groupRequired: loadState('announcementcenter', 'groupRequired'),
+			// An announcement that lost all its groups must not silently become visible to everyone
+			groupRequired: loadState('announcementcenter', 'groupRequired') || announcement?.groups.length === 0,
+			everyoneSelectable: !loadState('announcementcenter', 'groupRequired') && announcement?.groups.length === 0,
 			defaults,
 			...defaults,
 			...(announcement
@@ -276,7 +278,10 @@ export default {
 
 		async searchGroups(search) {
 			const response = await searchGroups(search)
-			this.groupOptions = response.data.ocs.data
+			this.groupOptions = [
+				...(this.everyoneSelectable ? [{ id: 'everyone', label: t('announcementcenter', 'Everyone') }] : []),
+				...response.data.ocs.data,
+			]
 		},
 
 		async autoComplete(search, callback) {
@@ -288,9 +293,12 @@ export default {
 		},
 
 		async onAnnounce() {
-			const groups = this.groups.map((group) => {
+			let groups = this.groups.map((group) => {
 				return group.id
 			})
+			if (groups.includes('everyone')) {
+				groups = ['everyone']
+			}
 
 			// time in seconds
 			const scheduleTime = new Date(this.scheduleTime).getTime() / 1000

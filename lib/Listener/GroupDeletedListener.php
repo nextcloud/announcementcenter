@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Listener;
 
+use OCA\AnnouncementCenter\Model\AnnouncementMapper;
 use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\EventDispatcher\Event;
@@ -23,6 +24,7 @@ use OCP\Group\Events\GroupDeletedEvent;
 class GroupDeletedListener implements IEventListener {
 	public function __construct(
 		protected GroupMapper $groupMapper,
+		protected AnnouncementMapper $announcementMapper,
 		protected IAppConfig $appConfig,
 	) {
 	}
@@ -35,6 +37,7 @@ class GroupDeletedListener implements IEventListener {
 
 		$gid = $event->getGroup()->getGID();
 		$this->groupMapper->deleteForGroup($gid);
+		$this->announcementMapper->removeGroupFromScheduled($gid);
 
 		$adminGroups = $this->appConfig->getAppValueArray('admin_groups', ['admin']);
 		$remaining = array_values(array_diff($adminGroups, [$gid]));

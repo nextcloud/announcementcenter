@@ -59,6 +59,21 @@ class AnnouncementMapper extends QBMapper {
 	}
 
 	/**
+	 * Replace the group in scheduled announcements with an empty id, which no
+	 * group can have. It keeps the announcement restricted when it was only
+	 * meant for this group, instead of an empty list that means everyone.
+	 */
+	public function removeGroupFromScheduled(string $gid): void {
+		foreach ($this->getAnnouncementsScheduled() as $announcement) {
+			$groups = $announcement->getGroupsDecode();
+			if (in_array($gid, $groups, true)) {
+				$announcement->setGroupsEncode(array_map(static fn (string $group): string => $group === $gid ? '' : $group, $groups));
+				$this->update($announcement);
+			}
+		}
+	}
+
+	/**
 	 * Keep the announcements of the user, but without them as author or last editor
 	 */
 	public function removeAuthor(string $userId): void {

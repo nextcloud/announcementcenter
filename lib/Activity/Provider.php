@@ -62,6 +62,8 @@ class Provider implements IProvider {
 
 		try {
 			$announcement = $this->manager->getAnnouncement($parameters['announcement']);
+			// The author stored in the activity could be a new user with the id of a deleted one
+			$parameters['author'] = $announcement->getUser();
 
 			$parsedParameters = $this->getParsedParameters($l, $parameters, $announcement);
 			if ($parameters['author'] === $this->activityManager->getCurrentUserId()) {
@@ -142,7 +144,6 @@ class Provider implements IProvider {
 
 	protected function generateUserParameter(IL10N $l, string $uid): array {
 		if ($uid === '') {
-			// Scheduled announcements of deleted users are published without author
 			return [
 				'type' => 'highlight',
 				'id' => 'deleted_users',

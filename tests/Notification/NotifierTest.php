@@ -119,11 +119,11 @@ class NotifierTest extends TestCase {
 		$notification->method('getSubject')
 			->willReturn('announced');
 		$notification->method('getSubjectParameters')
-			->willReturn(['']);
+			->willReturn(['author']);
 		$notification->method('getObjectId')
 			->willReturn('42');
 		$this->manager->method('getAnnouncement')
-			->willReturn(Announcement::fromParams(['subject' => 'subject', 'message' => '']));
+			->willReturn(Announcement::fromParams(['user' => '', 'subject' => 'subject', 'message' => '']));
 		$this->userManager->expects(self::never())
 			->method('getDisplayName');
 
@@ -164,14 +164,12 @@ class NotifierTest extends TestCase {
 		$notification->expects(self::once())
 			->method('getSubject')
 			->willReturn('announced');
-		$notification->expects(self::once())
-			->method('getSubjectParameters')
-			->willReturn([$author]);
 		$notification->expects(self::exactly(3))
 			->method('getObjectId')
 			->willReturn($objectId);
 
 		$announcement = Announcement::fromParams([
+			'user' => $author,
 			'subject' => $subject,
 			'message' => $message,
 			'plainMessage' => $plainMessage,

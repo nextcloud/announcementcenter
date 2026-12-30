@@ -36,7 +36,7 @@ Further rules:
 * The publishing time and the notification types (activities, notifications, emails) can only be changed until the announcement is published.
 * A time that is not changed by an edit is not checked again, so an announcement can still be edited when its time has passed.
 * When none of the groups of a scheduled announcement exists anymore at its publishing time, it is not published. It stays scheduled and an error is logged.
-* A request that breaks a rule is answered with `400`, a request without the needed permission with `403`, a request for an announcement the user can not see with `404`, and a request above a limit with `429`.
+* A request that breaks a rule is answered with `400`, a request without the needed permission with `403`, a request for an announcement the user can not see with `404`, and a request above a limit with `429`. Two requests answer `200` without revealing whether the announcement exists: deleting an announcement that does not exist, and marking the own notification of an announcement as read.
 
 Limits per user:
 
@@ -130,8 +130,8 @@ Announcements can contain personal data and internal information. Their confiden
 
 * An announcement is kept until an announcer deletes it, `occ announcementcenter:delete` is used, or its deletion time is reached.
 * Deleting an announcement also deletes its group links, reactions, comments and notifications. Activities and emails that were already sent are not removed.
-* When a user is deleted, their reactions are deleted. Their announcements are kept without author, and they are removed as last editor. The interface shows "Deleted user" instead.
-* When a group is deleted, it is removed from the audience of all announcements and from `admin_groups`.
+* When a user is deleted, their reactions are deleted. Their announcements are kept without author, and they are removed as last editor. The interface, notifications and activities show "Deleted user" instead. The activity of an announcement that was deleted as well keeps the id of the author.
+* When a group is deleted, it is removed from the audience of all announcements, published and scheduled, and from `admin_groups`. An announcement that loses all its groups this way is visible to nobody, a scheduled one is not published. It only gets an audience again when an announcer selects groups or everyone while editing it.
 
 ## Logging
 

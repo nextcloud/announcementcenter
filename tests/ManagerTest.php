@@ -367,6 +367,54 @@ class ManagerTest extends TestCase {
 		$this->manager->update($this->getAnnouncementToUpdate(null), ' ', '', [], true, true, 0, 2000);
 	}
 
+	public function testAnnounceLinksDuplicateGroupsOnce(): void {
+		$this->groupManager->method('groupExists')
+			->willReturn(true);
+		$this->groupMapper->expects(self::once())
+			->method('insert');
+
+		$announcement = $this->manager->announce('subject', '', 'author', 1000, ['gid1', 'gid1'], false, 0);
+
+		self::assertSame(['gid1'], $announcement->getGroupsDecode());
+	}
+
+	public static function dataUpdateAfterAllGroupsWereDeleted(): array {
+		return [
+			'published, no groups given' => [null, [], 11],
+			'scheduled, no groups given' => [1500, [], 11],
+			'published, everyone chosen' => [null, ['everyone'], null],
+			'scheduled, everyone chosen' => [1500, ['everyone'], null],
+		];
+	}
+
+	#[DataProvider('dataUpdateAfterAllGroupsWereDeleted')]
+	public function testUpdateAfterAllGroupsWereDeleted(?int $scheduleTime, array $groups, ?int $expectedCode): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setScheduleTime($scheduleTime);
+		$announcement->setGroupsEncode(['deleted']);
+		$this->groupManager->method('groupExists')
+			->willReturn(false);
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn([]);
+
+		if ($expectedCode !== null) {
+			$this->announcementMapper->expects(self::never())
+				->method('update');
+			$this->groupMapper->expects(self::never())
+				->method('insert');
+			$this->jobList->expects(self::never())
+				->method('add');
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode($expectedCode);
+		} else {
+			$this->announcementMapper->expects(self::once())
+				->method('update');
+		}
+
+		$this->manager->update($announcement, 'subject', '', $groups, true, true, 7, 1000, $scheduleTime);
+	}
+
 	public function testGetAnnouncementNotExist(): void {
 		$this->announcementMapper->expects(self::once())
 			->method('getById')
@@ -408,7 +456,7 @@ class ManagerTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Too many groups');
 		$this->expectExceptionCode(3);
-		$this->manager->announce('foo', '', '', 0, array_fill(0, 100, str_repeat('g', 64)), false, 7);
+		$this->manager->announce('foo', '', '', 0, array_map(static fn (int $i): string => $i . '_' . str_repeat('g', 60), range(1, 100)), false, 7);
 	}
 
 	public function testAnnounceUnknownGroup(): void {
