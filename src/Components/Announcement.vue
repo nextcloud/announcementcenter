@@ -632,7 +632,7 @@ export default {
 		}
 
 		&__comments {
-			margin-left: -16px;
+			margin-inline-start: -16px;
 		}
 	}
 

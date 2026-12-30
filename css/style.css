@@ -81,13 +81,13 @@ div.section {
 }
 
 .section > span {
-	padding-right: 7px;
+	padding-inline-end: 7px;
 	color: #878787;
 }
 
 .section > blockquote {
 	padding: 5px 10px;
-	border-left: 1px solid var(--color-border-dark);
+	border-inline-start: 1px solid var(--color-border-dark);
 }
 
 .section > ul,
@@ -130,5 +130,5 @@ ol {
 #commentsTabView_close_button {
 	margin: 5px;
 	position: absolute;
-	right: 0;
+	inset-inline-end: 0;
 }
