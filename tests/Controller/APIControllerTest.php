@@ -265,6 +265,33 @@ class APIControllerTest extends TestCase {
 		self::assertSame('info', $data['level']);
 	}
 
+	public static function dataGetAuthor(): array {
+		return [
+			'user' => ['author', 'Author A.', 'Author A.'],
+			'unknown user' => ['author', null, 'author'],
+			'deleted user' => ['', null, 'Deleted user'],
+		];
+	}
+
+	#[DataProvider('dataGetAuthor')]
+	public function testGetAuthor(string $author, ?string $displayName, string $expected): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setUser($author);
+		$announcement->setSubject('subject');
+		$this->manager->method('getAnnouncements')
+			->willReturn([$announcement]);
+		$this->userManager->expects($author === '' ? self::never() : self::once())
+			->method('getDisplayName')
+			->with($author)
+			->willReturn($displayName);
+
+		$data = $this->getController()->get()->getData()[0];
+
+		self::assertSame($author, $data['author_id']);
+		self::assertSame($expected, $data['author']);
+	}
+
 	public function testRemoveNotificationsInvisibleAnnouncement(): void {
 		$this->manager->method('checkIsAdmin')
 			->willReturn(true);

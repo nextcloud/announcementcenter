@@ -142,3 +142,18 @@ Feature: permissions
       | Hello   | []     |
     When user "test2" tries to announce "World"
     Then the request fails with 403 and error "Logged in user must be an admin"
+
+  Scenario: Announcements of a deleted user are kept without author
+    Given app config "restrict_to_own_groups" is set to yes
+    And user "test1" announces "Hello" with
+      | groups | ["group1"] |
+    When user "test1" is deleted
+    Then user "admin" sees the following announcements
+      | subject | author_id | author       | groups     |
+      | Hello   |           | Deleted user | ["group1"] |
+    When user "test1" exists
+    And user "test1" is member of group "posters"
+    Then user "test1" sees no announcements
+    When user "test1" tries to update announcement "Hello" with
+      | subject | Taken over |
+    Then the request fails with 404

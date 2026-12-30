@@ -24,6 +24,11 @@ class AnnouncementTest extends TestCase {
 		self::assertSame('', $announcement->getParsedMessage());
 	}
 
+	public function testDeletedAuthorReadFromOracle(): void {
+		self::assertSame('', Announcement::fromRow(['announcement_user' => null])->getUser());
+		self::assertSame('author', Announcement::fromRow(['announcement_user' => 'author'])->getUser());
+	}
+
 	public static function dataGetGroupsDecode(): array {
 		return [
 			'never set' => [null, []],

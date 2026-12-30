@@ -89,7 +89,9 @@ class Widget implements IAPIWidget, IButtonWidget, IIconWidget {
 	}
 
 	protected function renderAnnouncement(Announcement $announcement): array {
-		$displayName = $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
+		$displayName = $announcement->getUser() === ''
+			? $this->l10n->t('Deleted user')
+			: $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
 
 		$result = [
 			'id' => $announcement->getId(),

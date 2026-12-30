@@ -59,6 +59,17 @@ class AnnouncementMapper extends QBMapper {
 	}
 
 	/**
+	 * Keep the announcements of the user, but without author
+	 */
+	public function removeAuthor(string $userId): void {
+		$query = $this->db->getQueryBuilder();
+		$query->update($this->getTableName())
+			->set('announcement_user', $query->createNamedParameter(''))
+			->where($query->expr()->eq('announcement_user', $query->createNamedParameter($userId)));
+		$query->executeStatement();
+	}
+
+	/**
 	 * @param Announcement $entity
 	 * @return Announcement
 	 */

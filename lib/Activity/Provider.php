@@ -15,6 +15,7 @@ use OCP\Activity\Exceptions\UnknownActivityException;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager as IActivityManager;
 use OCP\Activity\IProvider;
+use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
@@ -62,8 +63,8 @@ class Provider implements IProvider {
 		try {
 			$announcement = $this->manager->getAnnouncement($parameters['announcement']);
 
-			$parsedParameters = $this->getParsedParameters($parameters, $announcement);
-			if ($parsedParameters['actor']['id'] === $this->activityManager->getCurrentUserId()) {
+			$parsedParameters = $this->getParsedParameters($l, $parameters, $announcement);
+			if ($parameters['author'] === $this->activityManager->getCurrentUserId()) {
 				$subject = $l->t('You announced “{announcement}”');
 				unset($parsedParameters['actor']);
 			} else {
@@ -75,8 +76,8 @@ class Provider implements IProvider {
 				$event->setRichMessage($richMessage['message'], $richMessage['parameters']);
 			}
 		} catch (AnnouncementDoesNotExistException) {
-			$parsedParameters = $this->getParsedParameters($parameters);
-			if ($parsedParameters['actor']['id'] === $this->activityManager->getCurrentUserId()) {
+			$parsedParameters = $this->getParsedParameters($l, $parameters);
+			if ($parameters['author'] === $this->activityManager->getCurrentUserId()) {
 				$subject = $l->t('You posted an announcement');
 				unset($parsedParameters['actor']);
 			} else {
@@ -115,16 +116,16 @@ class Provider implements IProvider {
 			->setRichSubject($subject, $parameters);
 	}
 
-	protected function getParsedParameters(array $parameters, ?Announcement $announcement = null): array {
+	protected function getParsedParameters(IL10N $l, array $parameters, ?Announcement $announcement = null): array {
 		if ($announcement !== null) {
 			return [
-				'actor' => $this->generateUserParameter($parameters['author']),
+				'actor' => $this->generateUserParameter($l, $parameters['author']),
 				'announcement' => $this->generateAnnouncementParameter($announcement),
 			];
 		}
 
 		return [
-			'actor' => $this->generateUserParameter($parameters['author']),
+			'actor' => $this->generateUserParameter($l, $parameters['author']),
 		];
 	}
 
@@ -139,7 +140,16 @@ class Provider implements IProvider {
 		];
 	}
 
-	protected function generateUserParameter(string $uid): array {
+	protected function generateUserParameter(IL10N $l, string $uid): array {
+		if ($uid === '') {
+			// Scheduled announcements of deleted users are published without author
+			return [
+				'type' => 'highlight',
+				'id' => 'deleted_users',
+				'name' => $l->t('Deleted user'),
+			];
+		}
+
 		$this->displayNames[$uid] ??= $this->userManager->getDisplayName($uid) ?? $uid;
 
 		return [

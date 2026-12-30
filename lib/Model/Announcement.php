@@ -14,7 +14,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setTime(int $time)
  * @method int getTime()
  * @method void setUser(string $user)
- * @method string getUser()
  * @method void setSubject(string $subject)
  * @method string getSubject()
  * @method void setMessage(string $message)
@@ -39,7 +38,7 @@ class Announcement extends Entity {
 	/** @var int */
 	protected $time;
 
-	/** @var string */
+	/** @var ?string */
 	protected $user;
 
 	/** @var string */
@@ -85,6 +84,13 @@ class Announcement extends Entity {
 		$this->addType('groups', 'string');
 		$this->addType('notTypes', 'integer');
 		$this->addType('level', 'string');
+	}
+
+	/**
+	 * @return string The user id of the author, empty when the author was deleted (Oracle stores that as null)
+	 */
+	public function getUser(): string {
+		return $this->user ?? '';
 	}
 
 	/**
