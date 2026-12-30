@@ -18,9 +18,7 @@ use OCP\AppFramework\Db\Entity;
  * @method void setSubject(string $subject)
  * @method string getSubject()
  * @method void setMessage(string $message)
- * @method string getMessage()
  * @method void setPlainMessage(string $plainMessage)
- * @method string getPlainMessage()
  * @method void setAllowComments(int $allowComments)
  * @method int getAllowComments()
  * @method void setAllowReactions(int $allowReactions)
@@ -47,10 +45,10 @@ class Announcement extends Entity {
 	/** @var string */
 	protected $subject;
 
-	/** @var string */
+	/** @var ?string */
 	protected $message;
 
-	/** @var string */
+	/** @var ?string */
 	protected $plainMessage;
 
 	/** @var int */
@@ -87,6 +85,20 @@ class Announcement extends Entity {
 		$this->addType('groups', 'string');
 		$this->addType('notTypes', 'integer');
 		$this->addType('level', 'string');
+	}
+
+	/**
+	 * Oracle stores an empty message as null
+	 */
+	public function getMessage(): string {
+		return $this->message ?? '';
+	}
+
+	/**
+	 * Oracle stores an empty message as null
+	 */
+	public function getPlainMessage(): string {
+		return $this->plainMessage ?? '';
 	}
 
 	public function getParsedSubject(): string {
