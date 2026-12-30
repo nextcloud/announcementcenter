@@ -361,6 +361,7 @@ class APIControllerTest extends TestCase {
 			[null, Http::STATUS_OK, [['id' => 'alice', 'label' => 'Alice A.']]],
 			[new AnnouncementDoesNotExistException(), Http::STATUS_NOT_FOUND, []],
 			[new \InvalidArgumentException('', 1), Http::STATUS_BAD_REQUEST, []],
+			[new \InvalidArgumentException('', 2), Http::STATUS_FORBIDDEN, []],
 		];
 	}
 

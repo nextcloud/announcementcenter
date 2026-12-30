@@ -848,6 +848,17 @@ class ManagerTest extends TestCase {
 		], $this->manager->getReactionUsers(23, '🎉'));
 	}
 
+	public function testGetReactionUsersWhenReactionsAreDisabled(): void {
+		$this->mockReactableAnnouncement(false);
+		$this->setUserGroups([]);
+		$this->reactionMapper->expects(self::never())
+			->method('getUserIds');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(2);
+		$this->manager->getReactionUsers(23, '🎉');
+	}
+
 	public static function dataCanAnnounceTo(): array {
 		return [
 			'not restricted' => [false, false, ['gid1'], [], true],

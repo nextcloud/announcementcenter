@@ -65,6 +65,14 @@ Feature: reactions
     When user "test1" tries to remove reaction "👍" from announcement "Quiet"
     Then the request fails with 403
 
+  Scenario: Users of reactions are hidden once reactions are disabled
+    Given user "admin" announces "Hello"
+    And user "test1" adds reaction "👍" to announcement "Hello"
+    When user "admin" updates announcement "Hello" with
+      | reactions | false |
+    And user "test2" tries to get users of reaction "👍" on announcement "Hello"
+    Then the request fails with 403
+
   Scenario: Users can not react to announcements they can not see
     Given user "admin" announces "Secret" with
       | groups | ["group2"] |

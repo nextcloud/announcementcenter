@@ -310,8 +310,8 @@ class APIController extends OCSController {
 			return new DataResponse($this->manager->getReactionUsers($id, $reaction));
 		} catch (AnnouncementDoesNotExistException) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
-		} catch (InvalidArgumentException) {
-			return new DataResponse([], Http::STATUS_BAD_REQUEST);
+		} catch (InvalidArgumentException $e) {
+			return new DataResponse([], $e->getCode() === 2 ? Http::STATUS_FORBIDDEN : Http::STATUS_BAD_REQUEST);
 		}
 	}
 

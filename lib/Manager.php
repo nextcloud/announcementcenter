@@ -617,10 +617,12 @@ class Manager {
 	 * @param string $reaction One of the emojis of {@see self::REACTIONS}
 	 * @return list<array{id: string, label: string}> The first {@see self::MAX_REACTION_USERS} users that gave the reaction
 	 * @throws AnnouncementDoesNotExistException when the user can not see the announcement
-	 * @throws \InvalidArgumentException when the reaction is not supported (code 1)
+	 * @throws \InvalidArgumentException when the reaction is not supported (code 1) or reactions are disabled (code 2)
 	 */
 	public function getReactionUsers(int $id, string $reaction): array {
-		$this->getAnnouncement($id);
+		if (!$this->getAnnouncement($id)->getAllowReactions()) {
+			throw new \InvalidArgumentException('Reactions not allowed', 2);
+		}
 		$userIds = $this->reactionMapper->getUserIds($id, $this->getReactionKey($reaction), self::MAX_REACTION_USERS);
 
 		return array_map(fn (string $userId): array => [
