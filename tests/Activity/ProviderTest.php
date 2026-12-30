@@ -26,11 +26,12 @@ class ProviderTest extends TestCase {
 			'other user' => ['author', 'Author A. announced “subject”', ['type' => 'user', 'id' => 'author', 'name' => 'Author A.']],
 			'current user' => ['reader', 'You announced “subject”', null],
 			'deleted user' => ['', 'Deleted user announced “subject”', ['type' => 'highlight', 'id' => 'deleted_users', 'name' => 'Deleted user']],
+			'deleted after the activity' => ['', 'Deleted user announced “subject”', ['type' => 'highlight', 'id' => 'deleted_users', 'name' => 'Deleted user'], 'author'],
 		];
 	}
 
 	#[DataProvider('dataParseAuthor')]
-	public function testParseAuthor(string $author, string $expectedSubject, ?array $expectedActor): void {
+	public function testParseAuthor(string $author, string $expectedSubject, ?array $expectedActor, ?string $storedAuthor = null): void {
 		$l = $this->createMock(IL10N::class);
 		$l->method('t')
 			->willReturnCallback(static fn (string $text): string => $text);
@@ -46,7 +47,7 @@ class ProviderTest extends TestCase {
 		$manager = $this->createMock(Manager::class);
 		$manager->method('getAnnouncement')
 			->with(7)
-			->willReturn(Announcement::fromParams(['id' => 7, 'subject' => 'subject', 'message' => '']));
+			->willReturn(Announcement::fromParams(['id' => 7, 'user' => $author, 'subject' => 'subject', 'message' => '']));
 		$manager->method('replaceMentions')
 			->willReturn('');
 
@@ -56,7 +57,7 @@ class ProviderTest extends TestCase {
 		$event->method('getSubject')
 			->willReturn('announcementsubject');
 		$event->method('getSubjectParameters')
-			->willReturn(['author' => $author, 'announcement' => 7]);
+			->willReturn(['author' => $storedAuthor ?? $author, 'announcement' => 7]);
 		$event->expects(self::once())
 			->method('setParsedSubject')
 			->with($expectedSubject)
