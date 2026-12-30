@@ -120,6 +120,28 @@ class AnnouncementSchedulerProcessorTest extends TestCase {
 		$this->asp->doCron(null);
 	}
 
+	public function testDoCronContinuesAfterFailingAnnouncement(): void {
+		$this->announcement->method('getScheduleTime')->willReturn(1);
+		$this->announcement->method('getDeleteTime')->willReturn(1);
+		$this->announcement->method('getId')->willReturn(1);
+		$this->timeFactory->method('getTime')->willReturn(2);
+		$this->mapper->method('getAnnouncementsScheduled')->willReturn([$this->announcement, $this->announcement]);
+		$this->mapper->method('getAnnouncementsScheduledDelete')->willReturn([$this->announcement, $this->announcement]);
+
+		$this->manager->expects($this->exactly(2))
+			->method('publishAnnouncement')
+			->willReturnOnConsecutiveCalls($this->throwException(new \TypeError()), true);
+		$this->mapper->expects($this->once())
+			->method('resetScheduleTimeById');
+		$this->manager->expects($this->exactly(2))
+			->method('delete')
+			->willReturnOnConsecutiveCalls($this->throwException(new \RuntimeException()), null);
+		$this->logger->expects($this->exactly(2))
+			->method('error');
+
+		$this->asp->doCron(null);
+	}
+
 	public function testDoCronKeepsAnnouncementScheduledWhenItsGroupsAreGone(): void {
 		$this->announcement->method('getScheduleTime')->willReturn(1);
 		$this->announcement->method('getId')->willReturn(1);

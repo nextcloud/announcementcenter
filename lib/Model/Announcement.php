@@ -144,9 +144,16 @@ class Announcement extends Entity {
 	}
 
 	/**
-	 * @return array a list of groups
+	 * Entries that are not a string are returned as an empty id, which no
+	 * group can have, so they never widen the audience of the announcement
+	 *
+	 * @return list<string> a list of groups
 	 */
 	public function getGroupsDecode(): array {
-		return json_decode($this->getGroups());
+		$groups = json_decode((string)$this->getGroups(), true);
+		if (!is_array($groups)) {
+			return [];
+		}
+		return array_values(array_map(static fn (mixed $group): string => is_string($group) ? $group : '', $groups));
 	}
 }

@@ -391,6 +391,26 @@ class ManagerTest extends TestCase {
 		$this->manager->announce('foo', '', '', '', 0, ['gid1', 'typo'], false, 7);
 	}
 
+	public static function dataAnnounceInvalidGroups(): array {
+		return [
+			'integer' => [[1]],
+			'nested' => [[['gid1']]],
+			'not a list' => [['a' => 'gid1']],
+		];
+	}
+
+	#[DataProvider('dataAnnounceInvalidGroups')]
+	public function testAnnounceInvalidGroups(array $groups): void {
+		$this->groupManager->method('groupExists')
+			->willReturn(true);
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(5);
+		$this->manager->announce('foo', '', '', '', 0, $groups, false, 7);
+	}
+
 	public function testUpdateUnknownGroup(): void {
 		$announcement = new Announcement();
 		$this->announcementMapper->expects(self::never())
@@ -411,6 +431,8 @@ class ManagerTest extends TestCase {
 			'one group deleted' => [['gid1', 'gid2'], ['gid2'], ['gid2']],
 			'all groups deleted' => [['gid1', 'gid2'], [], []],
 			'everyone and a deleted group' => [['everyone', 'gid1'], [], []],
+			'stored invalid entries only' => [[1, ['gid1']], ['gid1'], []],
+			'stored invalid entry and a group' => [[1, 'gid1'], ['gid1'], ['gid1']],
 		];
 	}
 

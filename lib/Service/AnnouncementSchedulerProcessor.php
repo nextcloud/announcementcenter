@@ -40,12 +40,16 @@ class AnnouncementSchedulerProcessor {
 			if ($ann->getScheduleTime() > $this->timeFactory->getTime()) {
 				break;
 			} //They are sorted and scheduled in the future
-			if (!$this->manager->publishAnnouncement($ann)) {
-				$this->logger->error('Not publishing scheduled announcement #' . $ann->getId() . ': none of its groups exists anymore');
-				continue;
+			try {
+				if (!$this->manager->publishAnnouncement($ann)) {
+					$this->logger->error('Not publishing scheduled announcement #' . $ann->getId() . ': none of its groups exists anymore');
+					continue;
+				}
+				$this->mapper->resetScheduleTimeById($ann->getId());
+				$this->logger->info('Posted scheduled announcement: "' . $ann->getSubject() . '"');
+			} catch (\Throwable $e) {
+				$this->logger->error('Failed to publish scheduled announcement #' . $ann->getId(), ['exception' => $e]);
 			}
-			$this->mapper->resetScheduleTimeById($ann->getId());
-			$this->logger->info('Posted scheduled announcement: "' . $ann->getSubject() . '"');
 		}
 	}
 
@@ -60,7 +64,11 @@ class AnnouncementSchedulerProcessor {
 				break;
 			} //They are sorted and scheduled to be deleted in the future
 			$this->logger->info('Deleting expired announcement: "' . $ann->getSubject() . '"');
-			$this->manager->delete($ann->getId());
+			try {
+				$this->manager->delete($ann->getId());
+			} catch (\Throwable $e) {
+				$this->logger->error('Failed to delete expired announcement #' . $ann->getId(), ['exception' => $e]);
+			}
 		}
 	}
 }

@@ -43,6 +43,13 @@ Feature: announcements
     When user "admin" tries to announce "Hello" with
       | groups | ["group1", "unknown"] |
     Then the request fails with 400 and error "A selected group does not exist"
+    When user "admin" tries to announce "Hello" with
+      | groups | [1, ["group1"]] |
+    Then the request fails with 400 and error "A selected group does not exist"
+    When user "admin" tries to announce "Hello" with
+      | groups        | [["group1"]] |
+      | scheduleTime  | 4102444800   |
+    Then the request fails with 400 and error "A selected group does not exist"
     And user "admin" sees no announcements
     And user "test1" sees no announcements
 

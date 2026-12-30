@@ -84,7 +84,7 @@ class Manager {
 	 * @param bool $comments
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
 	 * @return Announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or a group does not exist (code 5)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or the groups are not a list of existing group ids (code 5)
 	 */
 	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
 		$announcement = new Announcement();
@@ -115,7 +115,7 @@ class Manager {
 	 * @param string[] $groups
 	 * @param int $time Current time, used as publishing time when the schedule time is removed
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or a group does not exist (code 5)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or the groups are not a list of existing group ids (code 5)
 	 */
 	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
 		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
@@ -156,7 +156,7 @@ class Manager {
 
 	/**
 	 * @param string[] $groups
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or a group does not exist (code 5)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or the groups are not a list of existing group ids (code 5)
 	 */
 	protected function setContent(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, ?string $level): void {
 		$subject = trim($subject);
@@ -166,6 +166,10 @@ class Manager {
 
 		if ($subject === '') {
 			throw new \InvalidArgumentException('Invalid subject', 2);
+		}
+
+		if (!array_is_list($groups) || array_filter($groups, is_string(...)) !== $groups) {
+			throw new \InvalidArgumentException('Invalid groups', 5);
 		}
 
 		if (strlen(json_encode($groups, JSON_THROW_ON_ERROR)) > self::MAX_GROUPS_LENGTH) {
@@ -606,6 +610,7 @@ class Manager {
 		$user = $this->userSession->getUser();
 		return $groups !== []
 			&& $user instanceof IUser
+			&& array_filter($groups, is_string(...)) === $groups
 			&& array_diff($groups, $this->groupManager->getUserGroupIds($user)) === [];
 	}
 

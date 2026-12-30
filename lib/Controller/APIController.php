@@ -182,10 +182,7 @@ class APIController extends OCSController {
 			];
 
 			if ($announcement->getScheduleTime()) {
-				$groupIds = json_decode($announcement->getGroups(), true);
-				if (!is_array($groupIds)) {
-					$groupIds = [];
-				}
+				$groupIds = $announcement->getGroupsDecode();
 			} else {
 				$groupIds = $this->manager->getGroups($announcement);
 			}
