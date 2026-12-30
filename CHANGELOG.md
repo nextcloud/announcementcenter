@@ -5,7 +5,7 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
-## 8.0.0-dev.1 – TBD
+## 8.0.0 – 2026-12-30
 ### Added
 - Show the number of unread announcements on the app icon in the navigation
   [#119](https://github.com/nextcloud/announcementcenter/issues/119)
@@ -13,16 +13,31 @@ All notable changes to this project will be documented in this file.
   [#474](https://github.com/nextcloud/announcementcenter/issues/474)
 - Option to limit posting to the groups the author is a member of
   [#371](https://github.com/nextcloud/announcementcenter/issues/371)
-- Edit announcements, including their groups after they were published
+- Edit announcements, including their groups after they were published.
+  Edited announcements show the editor and the time of the last edit
   [#654](https://github.com/nextcloud/announcementcenter/issues/654)
   [#104](https://github.com/nextcloud/announcementcenter/issues/104)
 - Highlight the subject of an announcement as info, success, warning or error
+- Mention users in announcements
+- Link picker and emoji autocompletion when writing an announcement
+- Write an entry to the audit log when announcements are posted, edited or deleted
+  and when their notifications are removed, also via `occ` and the background job
+- Documentation about [security and data handling](docs/security.md)
 
 ### Changed
 - Updated translations
 - Updated dependencies
 - Require Nextcloud 35+
 - Require PHP 8.3+
+- Compatible with Nextcloud 36
+- The settings moved from the administration settings into a dialog in the app
+- The plain text version of an announcement for emails is now generated on the server
+- Messages are limited to 32,000 characters and 50 mentions
+- Creating and editing announcements and reacting are rate limited per user
+- Publishing and deletion times in the past, or a deletion time before the
+  publishing time, are rejected
+- Activities and notifications are created in batches when publishing an announcement
+- Disabled users are no longer notified and can not be used as author with `occ announcementcenter:announce`
 
 ### Fixed
 - Scroll to and highlight the announcement when opening a link to it
@@ -34,6 +49,19 @@ All notable changes to this project will be documented in this file.
 - Keep paragraphs together in emails and add a button to open the announcement
   [#644](https://github.com/nextcloud/announcementcenter/issues/644)
 - Fix database error when scheduling or deleting an announcement after January 2038
+- Remove deleted groups from announcements and don't publish a scheduled
+  announcement when none of its groups exists anymore
+- Fix editing an announcement when all of its groups were deleted
+- Fix error when the same group is selected multiple times
+- Keep announcements of deleted users without author, so a new user with the
+  same id does not inherit them
+- Fix scheduled background job not being removed when deleting an announcement with groups
+- Don't leave background jobs behind when storing an announcement fails
+- Don't return the users of reactions when reactions are disabled for the announcement
+- Don't mark the notification as read by just loading the page
+- Only send emails to valid email addresses
+- Fix the email subject containing unparsed content
+- Fix scheduling and empty messages on Oracle
 
 ## 7.5.2 – 2026-12-04
 ### Changed
