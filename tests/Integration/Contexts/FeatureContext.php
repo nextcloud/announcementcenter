@@ -162,8 +162,8 @@ class FeatureContext implements Context {
 
 	/**
 	 * Only the columns of the table are compared, "ABSENT" expects the field
-	 * to be missing and groups are reduced to their ids. The order is ignored,
-	 * as announcements of the same second have none.
+	 * to be missing and groups are reduced to their sorted ids. The order of
+	 * the announcements is ignored, as the ones of the same second have none.
 	 */
 	#[Then('/^user "([^"]*)" sees the following announcements(?: before "([^"]*)")?$/')]
 	public function assertAnnouncements(string $user, ?string $before = null, ?TableNode $expected = null): void {
@@ -177,6 +177,7 @@ class FeatureContext implements Context {
 		foreach ($announcements as $announcement) {
 			if (is_array($announcement['groups'] ?? null)) {
 				$announcement['groups'] = array_column($announcement['groups'], 'id');
+				sort($announcement['groups']);
 			}
 			$row = [];
 			foreach (array_keys($expected[0]) as $column) {
