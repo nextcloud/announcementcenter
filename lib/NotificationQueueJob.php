@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter;
 
+use OCA\AnnouncementCenter\Activity\Setting;
 use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Model\AnnouncementDoesNotExistException;
 use OCA\Guests\UserBackend;
@@ -31,7 +32,13 @@ use OCP\Notification\INotification;
 use Psr\Log\LoggerInterface;
 
 class NotificationQueueJob extends QueuedJob {
+	/** Number of activities and notifications that are collected before they are sent as one batch */
+	public const CHUNK_SIZE = 500;
+
 	protected array $notifiedUsers = [];
+	/** @var list<string> */
+	protected array $activityUsers = [];
+	protected int $deferredNotifications = 0;
 	protected bool $enabledForGuestsUsers = false;
 
 	public function __construct(
@@ -47,6 +54,7 @@ class NotificationQueueJob extends QueuedJob {
 		private readonly IEmailValidator $emailValidator,
 		private readonly IURLGenerator $urlGenerator,
 		private readonly IL10N $l10n,
+		private readonly Setting $activitySetting,
 	) {
 		parent::__construct($time);
 	}
@@ -117,10 +125,36 @@ class NotificationQueueJob extends QueuedJob {
 		}
 
 		$groups = $publicity['groups'] ?? $this->manager->getGroups($announcement);
+		$this->notificationManager->defer();
 		if (\in_array('everyone', $groups, true)) {
 			$this->createPublicityEveryone($announcement->getUser(), $event, $notification, $email, $publicity);
 		} else {
 			$this->createPublicityGroups($announcement->getUser(), $event, $notification, $email, $groups, $publicity);
+		}
+		$this->flushActivities($event);
+		$this->notificationManager->flush();
+	}
+
+	protected function publishActivity(IEvent $event, string $userId): void {
+		$this->activityUsers[] = $userId;
+		if (count($this->activityUsers) >= self::CHUNK_SIZE) {
+			$this->flushActivities($event);
+		}
+	}
+
+	protected function flushActivities(IEvent $event): void {
+		if ($this->activityUsers !== []) {
+			$this->activityManager->bulkPublish($event, $this->activityUsers, $this->activitySetting);
+			$this->activityUsers = [];
+		}
+	}
+
+	protected function notify(INotification $notification, string $userId): void {
+		$notification->setUser($userId);
+		$this->notificationManager->notify($notification);
+		if (++$this->deferredNotifications % self::CHUNK_SIZE === 0) {
+			$this->notificationManager->flush();
+			$this->notificationManager->defer();
 		}
 	}
 
@@ -166,13 +200,11 @@ class NotificationQueueJob extends QueuedJob {
 			}
 
 			if (!empty($publicity['activities'])) {
-				$event->setAffectedUser($user->getUID());
-				$this->activityManager->publish($event);
+				$this->publishActivity($event, $user->getUID());
 			}
 
 			if (!empty($publicity['notifications']) && $authorId !== $user->getUID()) {
-				$notification->setUser($user->getUID());
-				$this->notificationManager->notify($notification);
+				$this->notify($notification, $user->getUID());
 			}
 
 			$emailAddress = $user->getEMailAddress();
@@ -217,13 +249,11 @@ class NotificationQueueJob extends QueuedJob {
 				}
 
 				if (!empty($publicity['activities'])) {
-					$event->setAffectedUser($uid);
-					$this->activityManager->publish($event);
+					$this->publishActivity($event, $uid);
 				}
 
 				if (!empty($publicity['notifications']) && $authorId !== $uid) {
-					$notification->setUser($uid);
-					$this->notificationManager->notify($notification);
+					$this->notify($notification, $uid);
 				}
 
 				$emailAddress = $user->getEMailAddress();
