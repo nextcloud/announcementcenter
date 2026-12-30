@@ -50,12 +50,17 @@ class AnnouncementMapperTest extends TestCase {
 		$announcement = $this->insert('subject');
 		$other = $this->insert('other');
 		$other->setUser('author2');
+		$other->setEditTime(2000);
+		$other->setEditUser('author');
 		$this->mapper->update($other);
 
 		$this->mapper->removeAuthor('author');
 
 		self::assertSame('', $this->mapper->getById($announcement->getId())->getUser());
-		self::assertSame('author2', $this->mapper->getById($other->getId())->getUser());
+		$other = $this->mapper->getById($other->getId());
+		self::assertSame('author2', $other->getUser());
+		self::assertSame(2000, $other->getEditTime());
+		self::assertSame('', $other->getEditUser());
 	}
 
 	public function testUpdate(): void {

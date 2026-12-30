@@ -260,6 +260,8 @@ class ManagerTest extends TestCase {
 	#[DataProvider('dataUpdatePublished')]
 	public function testUpdatePublished(array $previousGroups, array $groups, bool $notify, ?array $expectedJob): void {
 		$announcement = $this->getAnnouncementToUpdate(null);
+		$this->userSession->method('getUser')
+			->willReturn($this->getUserMock('editor'));
 		$this->groupMapper->method('getGroupsForAnnouncement')
 			->willReturn($previousGroups);
 		$this->groupMapper->expects(self::once())
@@ -295,6 +297,26 @@ class ManagerTest extends TestCase {
 		self::assertNull($announcement->getScheduleTime());
 		self::assertSame(1000, $announcement->getTime());
 		self::assertSame('author', $announcement->getUser());
+		self::assertSame(2000, $announcement->getEditTime());
+		self::assertSame('editor', $announcement->getEditUser());
+	}
+
+	public function testUpdateWithoutChangeIsNoEdit(): void {
+		$announcement = $this->getAnnouncementToUpdate(null);
+		$announcement->setSubject('subject');
+		$announcement->setMessage('message');
+		$announcement->setPlainMessage('message');
+		$announcement->setGroupsEncode(['gid1']);
+		$announcement->setAllowComments(1);
+		$announcement->setAllowReactions(1);
+		$announcement->resetUpdatedFields();
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn(['gid1']);
+
+		$this->manager->update($announcement, 'subject', 'message', ['gid1'], true, true, 0, 2000, null, null, true);
+
+		self::assertNull($announcement->getEditTime());
+		self::assertSame('', $announcement->getEditUser());
 	}
 
 	public function testUpdateScheduled(): void {

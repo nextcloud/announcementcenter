@@ -17,6 +17,7 @@
 							:class="{ 'announcement--active': announcement.id === activeId }"
 							:isAdmin="isAdmin && announcement.groups !== null"
 							:authorId="announcement.author_id"
+							:editTime="announcement.edit_time"
 							:scheduleTime="announcement.schedule_time"
 							:deleteTime="announcement.delete_time"
 							v-bind="announcement"

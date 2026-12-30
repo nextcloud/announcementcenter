@@ -115,6 +115,7 @@ class APIController extends OCSController {
 		}
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
+		$before = $this->getAuditedFields($announcement);
 		try {
 			$announcement = $this->manager->update($announcement, $subject, $message, $groups, $comments, $reactions, $notificationOptions, $this->timeFactory->getTime(), $scheduleTime, $deleteTime, $notify, $level);
 		} catch (InvalidArgumentException $e) {
@@ -125,12 +126,31 @@ class APIController extends OCSController {
 		}
 
 		$this->logger->info('Admin ' . $this->userSession->getUser()?->getUID() . ' updated announcement: "' . $announcement->getSubject() . '"');
-		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementUpdated->event('Announcement %s was updated for groups %s', [
+		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementUpdated->event('Announcement %s was updated for groups %s, changed: %s, users notified again: %s', [
 			'announcementId' => $id,
 			'groups' => implode(', ', $groups),
+			'changed' => implode(', ', array_keys(array_diff_assoc($this->getAuditedFields($announcement), $before))),
+			'notify' => $notify ? 'yes' : 'no',
 		]));
 
 		return new DataResponse($this->renderAnnouncement($announcement));
+	}
+
+	/**
+	 * @return array<string, string> The fields of an announcement that the audit log names when an edit changes them
+	 */
+	protected function getAuditedFields(Announcement $announcement): array {
+		return array_map(strval(...), [
+			'subject' => $announcement->getSubject(),
+			'message' => $announcement->getMessage(),
+			'level' => $announcement->getLevel(),
+			'groups' => $announcement->getGroups(),
+			'comments' => $announcement->getAllowComments(),
+			'reactions' => $announcement->getAllowReactions(),
+			'scheduleTime' => $announcement->getScheduleTime(),
+			'deleteTime' => $announcement->getDeleteTime(),
+			'notificationTypes' => $announcement->getNotTypes(),
+		]);
 	}
 
 	/**
@@ -163,18 +183,23 @@ class APIController extends OCSController {
 		};
 	}
 
-	protected function renderAnnouncement(Announcement $announcement): array {
-		$displayName = $announcement->getUser() === ''
+	protected function getDisplayName(string $userId): string {
+		return $userId === ''
 			? $this->l->t('Deleted user')
-			: $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
+			: $this->userManager->getDisplayName($userId) ?? $userId;
+	}
 
+	protected function renderAnnouncement(Announcement $announcement): array {
 		$result = [
 			'id' => $announcement->getId(),
 			'author_id' => $announcement->getUser(),
-			'author' => $displayName,
+			'author' => $this->getDisplayName($announcement->getUser()),
 			'time' => $announcement->getTime(),
 			'subject' => $announcement->getParsedSubject(),
 			'level' => $announcement->getLevel(),
+			'edit_time' => $announcement->getEditTime(),
+			'editor_id' => $announcement->getEditTime() ? $announcement->getEditUser() : null,
+			'editor' => $announcement->getEditTime() ? $this->getDisplayName($announcement->getEditUser()) : null,
 			'message' => $announcement->getMessage(),
 			'mentions' => $this->manager->getMentions($announcement),
 			'groups' => null,

@@ -290,6 +290,9 @@ class APIControllerTest extends TestCase {
 
 		self::assertSame($author, $data['author_id']);
 		self::assertSame($expected, $data['author']);
+		self::assertNull($data['edit_time']);
+		self::assertNull($data['editor_id']);
+		self::assertNull($data['editor']);
 	}
 
 	public function testRemoveNotificationsInvisibleAnnouncement(): void {
@@ -451,7 +454,15 @@ class APIControllerTest extends TestCase {
 		if ($exception) {
 			$update->willThrowException($exception);
 		} else {
-			$update->willReturn($announcement);
+			$update->willReturnCallback(static function (Announcement $announcement): Announcement {
+				$announcement->setSubject('new subject');
+				$announcement->setLevel('warning');
+				$announcement->setEditTime(2000);
+				$announcement->setEditUser('editor');
+				return $announcement;
+			});
+			$this->userManager->method('getDisplayName')
+				->willReturnMap([['author', 'Author A.'], ['editor', 'Editor E.']]);
 		}
 
 		$response = $this->getController()->update(7, 'new subject', 'new message', ['gid1', 'gid2'], true, false, true, true, 3000, 4000, false, true, 'warning');
@@ -463,7 +474,10 @@ class APIControllerTest extends TestCase {
 		}
 		self::assertSame(7, $response->getData()['id']);
 		self::assertCount(1, $this->auditEvents);
-		self::assertSame(['announcementId' => 7, 'groups' => 'gid1, gid2'], $this->auditEvents[0]->getParameters());
+		self::assertSame(2000, $response->getData()['edit_time']);
+		self::assertSame('editor', $response->getData()['editor_id']);
+		self::assertSame('Editor E.', $response->getData()['editor']);
+		self::assertSame(['announcementId' => 7, 'groups' => 'gid1, gid2', 'changed' => 'subject, level', 'notify' => 'yes'], $this->auditEvents[0]->getParameters());
 		$this->assertOperation(Operation::AnnouncementUpdated, $this->auditEvents[0]);
 	}
 

@@ -141,6 +141,7 @@ class Manager {
 			if (!$scheduledTime) {
 				$announcement->setTime($time);
 			}
+			$this->markEdited($announcement, $time);
 			$this->announcementMapper->update($announcement);
 
 			if (!$scheduledTime) {
@@ -149,6 +150,7 @@ class Manager {
 			return $announcement;
 		}
 
+		$this->markEdited($announcement, $time);
 		$this->announcementMapper->update($announcement);
 
 		$previousGroups = $this->getGroups($announcement);
@@ -164,6 +166,16 @@ class Manager {
 		}
 
 		return $announcement;
+	}
+
+	/**
+	 * Remember the current user as last editor, when the announcement was changed
+	 */
+	protected function markEdited(Announcement $announcement, int $time): void {
+		if ($announcement->getUpdatedFields() !== []) {
+			$announcement->setEditTime($time);
+			$announcement->setEditUser($this->userSession->getUser()?->getUID() ?? '');
+		}
 	}
 
 	/**

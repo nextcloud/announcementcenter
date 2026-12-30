@@ -157,3 +157,15 @@ Feature: permissions
     When user "test1" tries to update announcement "Hello" with
       | subject | Taken over |
     Then the request fails with 404
+
+  Scenario: Edits of a deleted user are kept without editor
+    Given user "admin" announces "Hello"
+    And user "test1" updates announcement "Hello" with
+      | subject | Updated |
+    And user "admin" sees the following announcements
+      | subject | author_id | editor_id | editor |
+      | Updated | admin     | test1     | test1  |
+    When user "test1" is deleted
+    Then user "test2" sees the following announcements
+      | subject | author_id | author | editor_id | editor       |
+      | Updated | admin     | admin  |           | Deleted user |

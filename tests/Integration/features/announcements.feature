@@ -11,8 +11,8 @@ Feature: announcements
     When user "admin" announces "Hello" with
       | message | World |
     Then user "admin" sees the following announcements
-      | subject | message | author_id | level | mentions | groups       | comments | reactions | schedule_time | delete_time | notifications | notification_types                                        |
-      | Hello   | World   | admin     | null  | []       | ["everyone"] | false    | []        | null          | null        | false         | {"activities":false,"notifications":false,"emails":false} |
+      | subject | message | author_id | level | mentions | groups       | comments | reactions | schedule_time | delete_time | notifications | notification_types                                        | edit_time | editor_id | editor |
+      | Hello   | World   | admin     | null  | []       | ["everyone"] | false    | []        | null          | null        | false         | {"activities":false,"notifications":false,"emails":false} | null      | null      | null   |
     And user "test1" sees the following announcements
       | subject | message | author_id | groups | schedule_time | delete_time | notifications | notification_types |
       | Hello   | World   | admin     | null   | ABSENT        | ABSENT      | ABSENT        | ABSENT             |
@@ -116,10 +116,12 @@ Feature: announcements
       | comments  | true       |
       | reactions | false      |
     Then user "admin" sees the following announcements
-      | subject | message | author_id | level | groups     | comments | reactions |
-      | New     | After   | admin     | info  | ["group2"] | 0        | false     |
+      | subject | message | author_id | level | groups     | comments | reactions | editor_id | editor |
+      | New     | After   | admin     | info  | ["group2"] | 0        | false     | admin     | admin  |
     And user "test1" sees no announcements
-    And user "test2" sees 1 announcements
+    And user "test2" sees the following announcements
+      | subject | author_id | editor_id | editor |
+      | New     | admin     | admin     | admin  |
 
   Scenario: Invalid updates are rejected
     Given user "admin" announces "Hello"
