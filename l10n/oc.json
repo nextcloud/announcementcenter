@@ -12,6 +12,7 @@
     "{user} announced “{announcement}”" : "{user} anoncièt « {announcement} »",
     "Announcement center" : "Centre d’anóncia",
     "No announcements" : "Cap d’anóncia",
+    "App settings" : "Paramètres d’aplicacion",
     "Comments" : "Comentaris",
     "visible to everyone" : "visible de totes",
     "visible to group {name}" : "visible pel grop {name}",
@@ -21,11 +22,17 @@
     "Restricted" : "Restrencha",
     "Clear notifications" : "Escafar las anóncias",
     "Delete announcement" : "Suprimir l’anóncia",
+    "Success" : "Succès",
+    "Warning" : "Avertiment",
+    "Error" : "Error",
+    "Visibility" : "Visibilitat",
+    "Cancel" : "Cancel",
+    "Save" : "Save",
     "Announce" : "Anóncia",
     "Create activities" : "Crear d’activitats",
     "Create notifications" : "Crear de notificacions",
     "Allow comments" : "Permetre los comentaris",
-    "Visibility" : "Visibilitat",
+    "Permissions" : "Autorizacions",
     "{author}, {timestamp}" : "{author}, {timestamp}"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

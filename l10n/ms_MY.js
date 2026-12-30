@@ -3,7 +3,13 @@ OC.L10N.register(
     {
     "Read more" : "Baca lagi",
     "Comments" : "Ulasan",
+    "Warning" : "Amaran",
+    "Error" : "Ralat",
+    "Visibility" : "Keterlihatan",
+    "Select groups" : "Pilih kumpulan",
+    "Cancel" : "Batal",
+    "Save" : "Simpan",
     "Allow comments" : "Benarkan ulasan",
-    "Visibility" : "Keterlihatan"
+    "Permissions" : "Kebenaran"
 },
 "nplurals=1; plural=0;");

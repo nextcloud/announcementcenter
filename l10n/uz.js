@@ -6,6 +6,12 @@ OC.L10N.register(
     "Comments" : "Izohlar",
     "Everyone" : "Barcha",
     "Restricted" : "Cheklangan",
-    "Visibility" : "Ko'rinish"
+    "Success" : "Success",
+    "Warning" : "Ogohlantirish",
+    "Error" : "Xatolik",
+    "Visibility" : "Ko'rinish",
+    "Cancel" : "Bekor qilish",
+    "Save" : "Saqlash",
+    "Permissions" : "Ruxsatnomalar"
 },
 "nplurals=1; plural=0;");

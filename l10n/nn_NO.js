@@ -4,6 +4,12 @@ OC.L10N.register(
     "Announcements" : "Kunngjeringar",
     "Comments" : "Kommentarar",
     "Everyone" : "Alle",
-    "Allow comments" : "Tillat kommentarar"
+    "Warning" : "Åtvaring",
+    "Error" : "Feil",
+    "Select groups" : "Vel grupper",
+    "Cancel" : "Avbryt",
+    "Save" : "Lagre",
+    "Allow comments" : "Tillat kommentarar",
+    "Permissions" : "Løyve"
 },
 "nplurals=2; plural=(n != 1);");

@@ -4,6 +4,12 @@ OC.L10N.register(
     "Announcements" : "Objave",
     "Comments" : "Komentari",
     "Scheduled" : "Zakazano",
-    "Allow comments" : "Dozvoli komentare"
+    "Warning" : "Upozorenje",
+    "Error" : "Greška",
+    "Select groups" : "Izaberite grupe",
+    "Cancel" : "Poništi",
+    "Save" : "Sačuvaj",
+    "Allow comments" : "Dozvoli komentare",
+    "Permissions" : "Dozvole"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

@@ -4,6 +4,12 @@
     "Comments" : "Izohlar",
     "Everyone" : "Barcha",
     "Restricted" : "Cheklangan",
-    "Visibility" : "Ko'rinish"
+    "Success" : "Success",
+    "Warning" : "Ogohlantirish",
+    "Error" : "Xatolik",
+    "Visibility" : "Ko'rinish",
+    "Cancel" : "Bekor qilish",
+    "Save" : "Saqlash",
+    "Permissions" : "Ruxsatnomalar"
 },"pluralForm" :"nplurals=1; plural=0;"
 }
