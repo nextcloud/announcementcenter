@@ -10,6 +10,7 @@ namespace OCA\AnnouncementCenter\Tests\Command;
 
 use OCA\AnnouncementCenter\Command\AnnouncementList;
 use OCA\AnnouncementCenter\Manager;
+use OCA\AnnouncementCenter\Model\Announcement;
 use OCA\AnnouncementCenter\Tests\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Command\Command;
@@ -71,6 +72,24 @@ class AnnouncementListTest extends TestCase {
 			->method('writeln');
 		$result = self::invokePrivate($this->listCommand, 'execute', [$this->input, $this->output]);
 		self::assertEquals(0, $result);
+	}
+
+	public function testListAnnouncement(): void {
+		$this->input->method('getArgument')
+			->with('limit')
+			->willReturn('3');
+		$this->manager->method('getAnnouncements')
+			->willReturn([Announcement::fromParams(['id' => 7, 'subject' => 'subject', 'plainMessage' => 'message'])]);
+		$lines = [];
+		$this->output->method('writeln')
+			->willReturnCallback(static function (string $line) use (&$lines): void {
+				$lines[] = $line;
+			});
+
+		$result = self::invokePrivate($this->listCommand, 'execute', [$this->input, $this->output]);
+
+		self::assertSame(0, $result);
+		self::assertMatchesRegularExpression('/^7 +\|subject +\|message +$/', $lines[2]);
 	}
 
 	public function testListInvalidLimit(): void {
