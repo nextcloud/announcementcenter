@@ -447,6 +447,9 @@ class APIControllerTest extends TestCase {
 			['subject', 3, ['error' => 'Too many groups selected']],
 			['subject', 4, ['error' => 'The level is invalid']],
 			['subject', 5, ['error' => 'A selected group does not exist']],
+			['subject', 6, ['error' => 'The publishing time is in the past']],
+			['subject', 7, ['error' => 'The deletion time is in the past']],
+			['subject', 8, ['error' => 'The deletion time is before the publishing time']],
 		];
 	}
 

@@ -112,9 +112,6 @@ class AnnounceTest extends TestCase {
 		return [
 			// user | subject | message | group | acitivites | notifications | emails | comments | scheduleTime | deleteTime
 			['invalid', 'TestSubject', 'TestMessage', ['everyone'], false, false, false, false, null, null],  // invalid user
-			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, 0, null],  // scheduled in past
-			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, null, 0],  // scheduled in past
-			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, 12, 11],  // deletion before publ.
 			['nextcloud', 'TestSubject', 'TestMessage', ['everyone'], true, false, false, false, null, 'at christmas eve'],  // invalid time
 		];
 	}
@@ -183,6 +180,24 @@ class AnnounceTest extends TestCase {
 		$result = self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]);
 		self::assertSame([], $this->auditEvents);
 		self::assertequals(true, $result > 0);
+	}
+
+	public function testExecuteRejectedByManager(): void {
+		$this->setupInput('author', 'subject', 'message', null, false, false, false, false, 5, null);
+		$this->userManager->method('get')
+			->willReturn($this->createUser(true));
+		$this->time->method('getTime')
+			->willReturn(10);
+		$this->manager->expects($this->once())
+			->method('announce')
+			->with('subject', 'message', 'message', 'author', 10, ['everyone'], false, self::anything(), 5, null)
+			->willThrowException(new \InvalidArgumentException('The publishing time is in the past', 6));
+		$this->output->expects($this->once())
+			->method('writeln')
+			->with('The publishing time is in the past');
+
+		self::assertSame(2, self::invokePrivate($this->announceCommand, 'execute', [$this->input, $this->output]));
+		self::assertSame([], $this->auditEvents);
 	}
 
 	public function testExecuteLevel(): void {

@@ -79,15 +79,16 @@ class Manager {
 	 * @param string $message
 	 * @param string $plainMessage
 	 * @param string $user
-	 * @param int $time
+	 * @param int $time Current time
 	 * @param string[] $groups
 	 * @param bool $comments
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
 	 * @return Announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or the groups are not a list of existing group ids (code 5)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), or a time is invalid (code 6 to 8)
 	 */
 	public function announce(string $subject, string $message, string $plainMessage, string $user, int $time, array $groups, bool $comments, int $notificationOptions, ?int $scheduledTime = null, ?int $deleteTime = null, bool $reactions = true, ?string $level = null): Announcement {
 		$announcement = new Announcement();
+		$this->validateTimes($announcement, $time, $scheduledTime, $deleteTime);
 		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
 		$announcement->setUser($user);
 		$announcement->setTime($time);
@@ -115,9 +116,11 @@ class Manager {
 	 * @param string[] $groups
 	 * @param int $time Current time, used as publishing time when the schedule time is removed
 	 * @param ?string $level One of {@see self::LEVELS}, null for a neutral announcement
-	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), or the groups are not a list of existing group ids (code 5)
+	 * @throws \InvalidArgumentException when the subject is empty or invalid (code 1 and 2), the list of groups is too long (code 3), the level is unknown (code 4), the groups are not a list of existing group ids (code 5), or a time is invalid (code 6 to 8)
 	 */
 	public function update(Announcement $announcement, string $subject, string $message, string $plainMessage, array $groups, bool $comments, bool $reactions, int $notificationOptions, int $time, ?int $scheduledTime = null, ?int $deleteTime = null, bool $notify = false, ?string $level = null): Announcement {
+		// The schedule time of a published announcement can not be changed
+		$this->validateTimes($announcement, $time, $announcement->getScheduleTime() ? $scheduledTime : null, $deleteTime);
 		$this->setContent($announcement, $subject, $message, $plainMessage, $groups, $level);
 		$announcement->setAllowComments((int)$comments);
 		$announcement->setAllowReactions((int)$reactions);
@@ -152,6 +155,28 @@ class Manager {
 		}
 
 		return $announcement;
+	}
+
+	/**
+	 * Times that are not changed are not checked again, so an announcement
+	 * can still be edited while the background job is overdue
+	 *
+	 * @param Announcement $announcement The announcement with its current times
+	 * @param int $time Current time
+	 * @throws \InvalidArgumentException when the publishing time (code 6) or deletion time (code 7) is in the past, or the deletion time is before the publishing time (code 8)
+	 */
+	protected function validateTimes(Announcement $announcement, int $time, ?int $scheduledTime, ?int $deleteTime): void {
+		if ($scheduledTime && $scheduledTime < $time && $scheduledTime !== $announcement->getScheduleTime()) {
+			throw new \InvalidArgumentException('The publishing time is in the past', 6);
+		}
+
+		if ($deleteTime && $deleteTime < $time && $deleteTime !== $announcement->getDeleteTime()) {
+			throw new \InvalidArgumentException('The deletion time is in the past', 7);
+		}
+
+		if ($scheduledTime && $deleteTime && $deleteTime < $scheduledTime) {
+			throw new \InvalidArgumentException('The deletion time is before the publishing time', 8);
+		}
 	}
 
 	/**

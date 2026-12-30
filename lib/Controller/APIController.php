@@ -154,6 +154,9 @@ class APIController extends OCSController {
 			3 => $this->l->t('Too many groups selected'),
 			4 => $this->l->t('The level is invalid'),
 			5 => $this->l->t('A selected group does not exist'),
+			6 => $this->l->t('The publishing time is in the past'),
+			7 => $this->l->t('The deletion time is in the past'),
+			8 => $this->l->t('The deletion time is before the publishing time'),
 			default => $this->l->t('The subject is too long or empty'),
 		};
 	}

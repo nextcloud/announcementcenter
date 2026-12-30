@@ -461,6 +461,70 @@ class ManagerTest extends TestCase {
 		self::assertSame($expectedLinks, $links);
 	}
 
+	public static function dataAnnounceInvalidTimes(): array {
+		return [
+			'publishing in the past' => [999, null, 6],
+			'negative publishing time' => [-1, null, 6],
+			'deletion in the past' => [null, 999, 7],
+			'negative deletion time' => [null, -1, 7],
+			'deletion before publishing' => [3000, 2000, 8],
+		];
+	}
+
+	#[DataProvider('dataAnnounceInvalidTimes')]
+	public function testAnnounceInvalidTimes(?int $scheduleTime, ?int $deleteTime, int $code): void {
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode($code);
+		$this->manager->announce('foo', '', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
+	}
+
+	public static function dataAnnounceValidTimes(): array {
+		return [
+			'none' => [null, null],
+			'zero means none' => [0, 0],
+			'now' => [1000, 1000],
+			'future' => [2000, 3000],
+		];
+	}
+
+	#[DataProvider('dataAnnounceValidTimes')]
+	public function testAnnounceValidTimes(?int $scheduleTime, ?int $deleteTime): void {
+		$this->announcementMapper->expects(self::once())
+			->method('insert');
+
+		$this->manager->announce('foo', '', '', '', 1000, [], false, 7, $scheduleTime, $deleteTime);
+	}
+
+	public static function dataUpdateTimes(): array {
+		return [
+			'overdue times are kept' => [1500, 1800, 1500, 1800, null],
+			'publishing moved to the past' => [1500, null, 1400, null, 6],
+			'deletion moved to the past' => [1500, null, 1500, 1900, 7],
+			'deletion before publishing' => [1500, null, 4000, 3000, 8],
+			'published, schedule time is ignored' => [null, null, 1, 3000, null],
+			'published, deletion in the past' => [null, null, null, 1900, 7],
+		];
+	}
+
+	#[DataProvider('dataUpdateTimes')]
+	public function testUpdateTimes(?int $currentScheduleTime, ?int $currentDeleteTime, ?int $scheduleTime, ?int $deleteTime, ?int $code): void {
+		$announcement = $this->getAnnouncementToUpdate($currentScheduleTime);
+		$announcement->setDeleteTime($currentDeleteTime);
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->willReturn(['gid1']);
+		$this->announcementMapper->expects($code === null ? self::once() : self::never())
+			->method('update');
+
+		if ($code !== null) {
+			$this->expectException(\InvalidArgumentException::class);
+			$this->expectExceptionCode($code);
+		}
+		$this->manager->update($announcement, 'subject', '', '', ['gid1'], true, true, 0, 2000, $scheduleTime, $deleteTime);
+	}
+
 	public function testAnnounceLevel(): void {
 		$announcement = $this->manager->announce('foo', '', '', 'admin', 0, [], false, 0, 2000000000, null, true, 'warning');
 

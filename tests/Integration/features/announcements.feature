@@ -65,6 +65,16 @@ Feature: announcements
     When user "admin" tries to announce "Hello" with
       | groups | ["g*4000"] |
     Then the request fails with 400 and error "Too many groups selected"
+    When user "admin" tries to announce "Hello" with
+      | scheduleTime | 1000000000 |
+    Then the request fails with 400 and error "The publishing time is in the past"
+    When user "admin" tries to announce "Hello" with
+      | deleteTime | -1 |
+    Then the request fails with 400 and error "The deletion time is in the past"
+    When user "admin" tries to announce "Hello" with
+      | scheduleTime | 4102444800 |
+      | deleteTime   | 4102444799 |
+    Then the request fails with 400 and error "The deletion time is before the publishing time"
     And user "admin" sees no announcements
 
   Scenario: Only admins can announce
@@ -119,6 +129,9 @@ Feature: announcements
     When user "admin" tries to update announcement "Hello" with
       | groups | ["g*4000"] |
     Then the request fails with 400 and error "Too many groups selected"
+    When user "admin" tries to update announcement "Hello" with
+      | deleteTime | 1000000000 |
+    Then the request fails with 400 and error "The deletion time is in the past"
     When user "admin" tries to update announcement "Hello" with
       | groups | ["unknown"] |
     Then the request fails with 400 and error "A selected group does not exist"

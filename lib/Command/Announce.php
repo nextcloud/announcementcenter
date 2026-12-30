@@ -150,12 +150,6 @@ class Announce extends Command {
 			return 2;
 		}
 
-		// validation
-		if ($scheduleTime && $deleteTime && $deleteTime < $scheduleTime) {
-			$output->writeln('Publishing time is after deletion time');
-			return 2;
-		}
-
 		$level = $input->getOption('level');
 		if ($level !== null && !in_array($level, Manager::LEVELS, true)) {
 			$output->writeln("Level '$level' is not one of: " . implode(', ', Manager::LEVELS));
@@ -165,7 +159,12 @@ class Announce extends Command {
 		$plainMessage = $this->plainifyMessage($message);
 		$notificationOptions = $this->notificationType->setNotificationTypes($activities, $notifications, $emails);
 
-		$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'), $level);
+		try {
+			$result = $this->manager->announce($subject, $message, $plainMessage, $user, $this->time->getTime(), $groups, $comments, $notificationOptions, $scheduleTime, $deleteTime, !$input->getOption('no-reactions'), $level);
+		} catch (\InvalidArgumentException $e) {
+			$output->writeln($e->getMessage());
+			return 2;
+		}
 		$output->writeln('Created announcement #' . $result->getId() . ': ' . $result->getSubject());
 
 		if ($scheduleTime) {
@@ -194,7 +193,7 @@ class Announce extends Command {
 	 *                                  Examples 2 see strtotime (https://www.php.net/manual/de/function.strtotime.php):
 	 *                                  'now', 10 September 200', '+1 day', 'tomorrow'
 	 * @return int|null a timestamp, returns null if $argument is null
-	 * @throws \InvalidArgumentException If the time could not be interpreted or the time is in the past
+	 * @throws \InvalidArgumentException If the time could not be interpreted
 	 */
 	private function parseTimestamp(null|int|string $argument): ?int {
 		if (is_null($argument)) {
@@ -205,10 +204,6 @@ class Announce extends Command {
 			$timestamp = $convTime;
 		} else {
 			throw new \InvalidArgumentException("Could not interprete time '" . $argument . "'");
-		}
-
-		if ($timestamp < $this->time->getTime()) {
-			throw new \InvalidArgumentException("Time '" . $argument . "' is not allowed, because it's in the past");
 		}
 		return $timestamp;
 	}
