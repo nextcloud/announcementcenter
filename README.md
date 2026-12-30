@@ -30,6 +30,7 @@ When the `admin_audit` app is enabled, these actions are written to the audit lo
 | `announcementcenter.announcement.updated` | An admin edits an announcement (id and target groups) |
 | `announcementcenter.announcement.deleted` | An admin deletes an announcement, or it is deleted by the background job at its deletion time |
 | `announcementcenter.announcement_notifications.deleted` | An admin removes the notifications of an announcement |
+| `announcementcenter.request.denied` | A user without the required permission tries to post, edit or delete an announcement, remove its notifications or search groups |
 
 Actions of the `occ` commands and the background job are not performed by a logged in user. Their entries name `occ` or `cron` as actor instead, and `occ announcementcenter:announce` also logs the author it was given.
 

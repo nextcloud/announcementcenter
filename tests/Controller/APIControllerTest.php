@@ -52,6 +52,8 @@ class APIControllerTest extends TestCase {
 	protected IEventDispatcher&MockObject $eventDispatcher;
 	/** @var list<CriticalActionPerformedEvent> */
 	protected array $auditEvents = [];
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $deniedEvents = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -66,12 +68,16 @@ class APIControllerTest extends TestCase {
 		$this->notificationType = $this->createMock(NotificationType::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$this->auditEvents = [];
+		$this->auditEvents = $this->deniedEvents = [];
 		$this->eventDispatcher
 			->method('dispatchTyped')
 			->willReturnCallback(function (object $event): void {
 				if ($event instanceof CriticalActionPerformedEvent) {
-					$this->auditEvents[] = $event;
+					if ($event->getLogMessage() === 'Request to %s was denied') {
+						$this->deniedEvents[] = $event;
+					} else {
+						$this->auditEvents[] = $event;
+					}
 				}
 			});
 
@@ -467,6 +473,45 @@ class APIControllerTest extends TestCase {
 		self::assertInstanceOf(DataResponse::class, $response);
 		self::assertSame($expectedData, $response->getData());
 		self::assertSame([], $this->auditEvents);
+	}
+
+	public static function dataDeniedRequestsAreLogged(): array {
+		$content = ['subject', '', '', ['gid1'], true, true, true, true];
+		return [
+			'add, no poster' => [false, false, false, 'add', $content, 'post an announcement'],
+			'add, foreign group' => [true, true, false, 'add', $content, 'post an announcement to groups they are not a member of'],
+			'update, no poster' => [false, false, false, 'update', [7, ...$content], 'update announcement 7'],
+			'update, not manageable' => [true, false, true, 'update', [7, ...$content], 'update announcement 7'],
+			'update, foreign group' => [true, true, false, 'update', [7, ...$content], 'move announcement 7 to groups they are not a member of'],
+			'delete, no poster' => [false, false, false, 'delete', [7], 'delete announcement 7'],
+			'delete, not manageable' => [true, false, true, 'delete', [7], 'delete announcement 7'],
+			'remove notifications, no poster' => [false, false, false, 'removeNotifications', [7], 'remove the notifications of announcement 7'],
+			'remove notifications, not manageable' => [true, false, true, 'removeNotifications', [7], 'remove the notifications of announcement 7'],
+			'search groups, no poster' => [false, false, false, 'searchGroups', [''], 'search groups'],
+		];
+	}
+
+	#[DataProvider('dataDeniedRequestsAreLogged')]
+	public function testDeniedRequestsAreLogged(bool $isAdmin, bool $canManage, bool $canAnnounceTo, string $method, array $arguments, string $expectedAction): void {
+		$this->manager->method('checkIsAdmin')
+			->willReturn($isAdmin);
+		$this->manager->method('canManage')
+			->willReturn($canManage);
+		$this->manager->method('canAnnounceTo')
+			->willReturn($canAnnounceTo);
+		$this->userSession->method('getUser')
+			->willReturn($this->getUserMock('alice', 'Alice'));
+		$this->logger->expects(self::once())
+			->method('info')
+			->with('User {user} was denied to {action}', ['user' => 'alice', 'action' => $expectedAction]);
+
+		$response = $this->getController()->$method(...$arguments);
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame([], $this->auditEvents);
+		self::assertCount(1, $this->deniedEvents);
+		self::assertSame(['action' => $expectedAction], $this->deniedEvents[0]->getParameters());
+		$this->assertOperation(Operation::RequestDenied, $this->deniedEvents[0]);
 	}
 
 	public function testAddNoAdmin(): void {

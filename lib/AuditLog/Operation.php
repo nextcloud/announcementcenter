@@ -20,6 +20,7 @@ enum Operation: string {
 	case AnnouncementUpdated = 'announcementcenter.announcement.updated';
 	case AnnouncementDeleted = 'announcementcenter.announcement.deleted';
 	case AnnouncementNotificationsDeleted = 'announcementcenter.announcement_notifications.deleted';
+	case RequestDenied = 'announcementcenter.request.denied';
 
 	/**
 	 * Builds the audit event; the operation is attached on servers whose event supports it (Nextcloud 36+).
