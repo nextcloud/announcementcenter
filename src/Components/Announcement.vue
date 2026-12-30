@@ -129,6 +129,7 @@
 				v-if="comments !== false"
 				variant="tertiary"
 				class="announcement__comments"
+				:href="commentsUrl ?? undefined"
 				@click="onClickCommentCount">
 				{{ commentsCount }}
 			</NcButton>
@@ -182,6 +183,7 @@ import {
 } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { getLanguage, n, t } from '@nextcloud/l10n'
+import { defineAsyncComponent } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
@@ -200,7 +202,6 @@ import IconNoteEditOutline from 'vue-material-design-icons/NoteEditOutline.vue'
 import IconPencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import IconTrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 import IconWeb from 'vue-material-design-icons/Web.vue'
-import NewForm from './NewForm.vue'
 import {
 	addReaction,
 	deleteAnnouncement,
@@ -208,6 +209,9 @@ import {
 	getReactionUsers,
 	removeNotifications,
 } from '../services/announcementsService.js'
+
+// Only loaded for editing, as the form needs the initial state of the app page
+const NewForm = defineAsyncComponent(() => import('./NewForm.vue'))
 
 export default {
 	name: 'Announcement',
@@ -327,6 +331,22 @@ export default {
 			type: Number,
 			default: null,
 		},
+
+		/**
+		 * Emojis that can be reacted with
+		 */
+		availableReactions: {
+			type: Array,
+			default: () => loadState('announcementcenter', 'availableReactions', []),
+		},
+
+		/**
+		 * Link to the comments, when they can not be shown next to the announcement
+		 */
+		commentsUrl: {
+			type: String,
+			default: null,
+		},
 	},
 
 	emits: ['click'],
@@ -335,7 +355,6 @@ export default {
 		return {
 			isMessageFolded: true,
 			isEditing: false,
-			availableReactions: loadState('announcementcenter', 'availableReactions', []),
 			isReactionPickerOpen: false,
 			// Names of the users per reaction, loaded on hover
 			reactionUsers: {},
@@ -466,12 +485,14 @@ export default {
 		n,
 
 		onClickCommentCount() {
-			this.$emit('click', this.id)
+			if (!this.commentsUrl) {
+				this.$emit('click', this.id)
+			}
 		},
 
 		onClickFoldedMessage() {
 			this.isMessageFolded = false
-			if (this.comments !== false) {
+			if (this.comments !== false && !this.commentsUrl) {
 				this.$emit('click', this.id)
 			}
 		},

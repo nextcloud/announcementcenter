@@ -199,9 +199,11 @@ export default {
 					}
 				: {}),
 
-			groups: (announcement?.groups ?? [])
-				.filter(({ id }) => id !== 'everyone')
-				.map(({ id, name }) => ({ id, label: name })),
+			groups: announcement
+				? (announcement.groups ?? [])
+						.filter(({ id }) => id !== 'everyone')
+						.map(({ id, name }) => ({ id, label: name }))
+				: this.getDefaultGroups(),
 
 			groupOptions: [],
 			teamsEnabled: loadState('announcementcenter', 'teamsEnabled', false),
@@ -243,12 +245,20 @@ export default {
 			Object.assign(this, this.defaults)
 		},
 
+		/**
+		 * The team whose announcements are listed, when the user can see it
+		 */
+		getDefaultGroups() {
+			const label = loadState('announcementcenter', 'teamName', '')
+			return label ? [{ id: 'team:' + loadState('announcementcenter', 'team', ''), label }] : []
+		},
+
 		resetForm() {
 			this.subject = ''
 			this.level = null
 			this.message = ''
 			this.applyDefaults()
-			this.groups = []
+			this.groups = this.getDefaultGroups()
 			this.scheduleTime = null
 			this.deleteTime = null
 		},

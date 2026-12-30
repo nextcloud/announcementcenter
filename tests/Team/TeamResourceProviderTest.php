@@ -37,13 +37,15 @@ class TeamResourceProviderTest extends TestCase {
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('linkToRouteAbsolute')
 			->willReturnCallback(static fn (string $route, array $parameters): string => $route . '?' . http_build_query($parameters));
+		$urlGenerator->method('linkToRoute')
+			->willReturnCallback(static fn (string $route, array $parameters): string => '/' . $route . '?' . http_build_query($parameters));
 		$this->provider = new TeamResourceProvider($this->manager, $l, $urlGenerator);
 	}
 
 	public static function dataGetOwnedByTeam(): array {
 		return [
-			'in the navigation' => [true, ['other', 't1'], true],
-			'not in the navigation' => [true, ['other'], false],
+			'in the navigation' => [true, ['t1'], true],
+			'not in the navigation' => [true, [], true],
 			'teams not supported' => [false, ['t1'], false],
 		];
 	}
@@ -58,40 +60,17 @@ class TeamResourceProviderTest extends TestCase {
 		if ($expected) {
 			self::assertSame('t1', $resources[0]->getId());
 			self::assertSame('announcementcenter.page.index?team=t1', $resources[0]->getUrl());
-			self::assertTrue($resources[0]->canDelete());
+			self::assertSame('/announcementcenter.page.index?team=t1', $resources[0]->getReferenceUrl());
+			self::assertFalse($resources[0]->canDelete());
 			self::assertFalse($resources[0]->canRename());
 		}
 	}
 
-	public function testGetCreateActions(): void {
-		$this->manager->method('hasTeamSupport')->willReturn(true);
-		self::assertSame([['id' => 'list', 'label' => 'Show announcements']], $this->provider->getCreateActions('t1', 'uid', null));
-	}
-
-	public function testGetCreateActionsWithoutTeamSupport(): void {
-		$this->manager->method('hasTeamSupport')->willReturn(false);
+	public function testListCanNotBeCreated(): void {
 		self::assertSame([], $this->provider->getCreateActions('t1', 'uid', null));
-	}
 
-	public static function dataCreateResourceForAction(): array {
-		return [
-			'member' => ['list', true, null],
-			'not a member' => ['list', false, NotPermittedException::class],
-			'unknown action' => ['folder', true, \InvalidArgumentException::class],
-		];
-	}
-
-	#[DataProvider('dataCreateResourceForAction')]
-	public function testCreateResourceForAction(string $actionId, bool $isMember, ?string $exception): void {
-		$this->manager->method('hasTeamSupport')->willReturn(true);
-		$this->manager->method('isTeamMember')
-			->with('t1', 'uid')
-			->willReturn($isMember);
-
-		if ($exception !== null) {
-			$this->expectException($exception);
-		}
-		self::assertSame('t1', $this->provider->createResourceForAction($actionId, 't1', 'Team One', 'uid', null)->getId());
+		$this->expectException(\InvalidArgumentException::class);
+		$this->provider->createResourceForAction('list', 't1', 'Team One', 'uid', null);
 	}
 
 	public function testRenameResourceIsNotPermitted(): void {
@@ -99,9 +78,9 @@ class TeamResourceProviderTest extends TestCase {
 		$this->provider->renameResource('t1', 't1', 'uid', 'News');
 	}
 
-	public function testDeleteResourceOfAnotherTeam(): void {
-		$this->expectException(\InvalidArgumentException::class);
-		$this->provider->deleteResource('t1', 't2', 'uid');
+	public function testDeleteResourceIsNotPermitted(): void {
+		$this->expectException(NotPermittedException::class);
+		$this->provider->deleteResource('t1', 't1', 'uid');
 	}
 
 	public function testSharedWith(): void {

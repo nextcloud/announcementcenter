@@ -13,8 +13,10 @@ use OCA\AnnouncementCenter\Dashboard\Widget;
 use OCA\AnnouncementCenter\Listener\BeforeTemplateRenderedListener;
 use OCA\AnnouncementCenter\Listener\CommentsEntityListener;
 use OCA\AnnouncementCenter\Listener\GroupDeletedListener;
+use OCA\AnnouncementCenter\Listener\RenderReferenceListener;
 use OCA\AnnouncementCenter\Listener\UserDeletedListener;
 use OCA\AnnouncementCenter\Notification\Notifier;
+use OCA\AnnouncementCenter\Reference\TeamReferenceProvider;
 use OCA\AnnouncementCenter\Team\TeamResourceProvider;
 use OCA\Circles\Events\CircleDestroyedEvent;
 use OCP\AppFramework\App;
@@ -22,6 +24,7 @@ use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\AppFramework\Http\Events\BeforeTemplateRenderedEvent;
+use OCP\Collaboration\Reference\RenderReferenceEvent;
 use OCP\Comments\CommentsEntityEvent;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Teams\ITeamOwnedResourceProvider;
@@ -43,6 +46,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(CircleDestroyedEvent::class, GroupDeletedListener::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerNotifierService(Notifier::class);
+		$context->registerReferenceProvider(TeamReferenceProvider::class);
+		$context->registerEventListener(RenderReferenceEvent::class, RenderReferenceListener::class);
 		// Team owned resources need Nextcloud 36
 		if (interface_exists(ITeamOwnedResourceProvider::class)) {
 			$context->registerTeamResourceProvider(TeamResourceProvider::class);

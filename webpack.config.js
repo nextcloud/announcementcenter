@@ -7,5 +7,6 @@ const webpackConfig = require('@nextcloud/webpack-vue-config')
 const path = require('path')
 
 webpackConfig.entry.dashboard = path.join(__dirname, 'src', 'dashboard')
+webpackConfig.entry.reference = path.join(__dirname, 'src', 'reference')
 
 module.exports = webpackConfig

@@ -121,6 +121,7 @@ class PageControllerTest extends TestCase {
 			['groupRequired', !$isServerAdmin],
 			['teamsEnabled', false],
 			['team', ''],
+			['teamName', ''],
 			['activeId', 0],
 		];
 		if ($isServerAdmin) {
@@ -140,6 +141,22 @@ class PageControllerTest extends TestCase {
 		self::assertSame([], $calls);
 		self::assertSame('user', $response->getRenderAs());
 		self::assertSame('main', $response->getTemplateName());
+	}
+
+	public function testIndexOfTeam(): void {
+		$this->manager->method('getGroupDisplayName')
+			->with('team:t1')
+			->willReturn('Team One');
+		$states = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(static function (string $key, mixed $value) use (&$states): void {
+				$states[$key] = $value;
+			});
+
+		$this->getController()->index(0, 't1');
+
+		self::assertSame('t1', $states['team']);
+		self::assertSame('Team One', $states['teamName']);
 	}
 
 	public function testIndexDoesNotMarkNotificationAsRead(): void {

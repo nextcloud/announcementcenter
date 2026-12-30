@@ -50,7 +50,8 @@ With Nextcloud 36 and later and the Teams app enabled, an announcement can also 
 * When a team is deleted, it is removed from the audience of all announcements like a deleted group.
 * The list API and the app page accept a `team`, to only show the published announcements of that team. Users that are not a member of the team get an empty list, also announcers and administrators.
 * The Teams app lists the subjects of the 5 latest published announcements of a team as resources of the team, to the users it shows the resources of the team to.
-* Team admins can add the list of announcements to the navigation of their team in the Teams app. This only adds a link to the app, it gives no access and does not allow to announce. The app stores nothing for it.
+* A link to the announcements of a team is shown as a widget with the announcements, in the Teams app and wherever links are previewed, e.g. in Talk. The link is only resolved for members of the team, and the widget loads the announcements with the list API as the user who looks at it. Announcements can be read and reacted to in the widget, but not posted, edited or deleted. The preview is cached per user by the server, so a new member can see a plain link for a while.
+* Every team has the list of its announcements in its navigation in the Teams app. The entry shows the widget described above, it gives no access and does not allow to announce. The app stores nothing for it, and it can not be removed from a team.
 * When the Teams app is disabled, announcements that were only published to teams are visible to nobody. Their teams are kept and work again when the app is enabled.
 
 Limits per user:

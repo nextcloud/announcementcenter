@@ -94,6 +94,10 @@ class PageController extends Controller {
 			$team
 		);
 		$this->initialState->provideInitialState(
+			'teamName',
+			$team !== '' ? (string)$this->manager->getGroupDisplayName(Manager::TEAM_PREFIX . $team) : ''
+		);
+		$this->initialState->provideInitialState(
 			'activeId',
 			$announcement
 		);

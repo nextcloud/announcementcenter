@@ -23,13 +23,11 @@ use OCP\Teams\TeamResource;
  * The latest announcements of a team are the resources shared with it, their id
  * is the id of the announcement.
  *
- * The list of announcements of a team is the only resource a team can own, its id
- * is the id of the team. Nothing is stored for it: the Teams app remembers whether
- * the list is part of the navigation of the team.
+ * The list of announcements of a team is the only resource a team owns, its id is
+ * the id of the team. Every team has it, so it can not be created or deleted and
+ * nothing is stored for it.
  */
 class TeamResourceProvider implements ITeamOwnedResourceProvider {
-	public const string ACTION_LIST = 'list';
-
 	/** Number of announcements listed as resources of a team */
 	public const int MAX_SHARED = 5;
 
@@ -80,26 +78,17 @@ class TeamResourceProvider implements ITeamOwnedResourceProvider {
 
 	#[\Override]
 	public function getOwnedByTeam(string $teamId, array $resourceIds): array {
-		return in_array($teamId, $resourceIds, true) && $this->manager->hasTeamSupport() ? [$this->getResource($teamId)] : [];
+		return $this->manager->hasTeamSupport() ? [$this->getResource($teamId)] : [];
 	}
 
 	#[\Override]
 	public function getCreateActions(string $teamId, string $userId, ?TeamFolder $folder): array {
-		if (!$this->manager->hasTeamSupport()) {
-			return [];
-		}
-		return [['id' => self::ACTION_LIST, 'label' => $this->l->t('Show announcements')]];
+		return [];
 	}
 
 	#[\Override]
 	public function createResourceForAction(string $actionId, string $teamId, string $teamName, string $userId, ?TeamFolder $folder): TeamResource {
-		if ($actionId !== self::ACTION_LIST) {
-			throw new \InvalidArgumentException('Invalid action');
-		}
-		if (!$this->manager->hasTeamSupport() || !$this->manager->isTeamMember($teamId, $userId)) {
-			throw new NotPermittedException();
-		}
-		return $this->getResource($teamId);
+		throw new \InvalidArgumentException('Invalid action');
 	}
 
 	#[\Override]
@@ -107,14 +96,9 @@ class TeamResourceProvider implements ITeamOwnedResourceProvider {
 		throw new NotPermittedException();
 	}
 
-	/**
-	 * Nothing is stored for the list, the Teams app removes it from the navigation
-	 */
 	#[\Override]
 	public function deleteResource(string $teamId, string $resourceId, string $userId): void {
-		if ($teamId !== $resourceId) {
-			throw new \InvalidArgumentException('Invalid resource');
-		}
+		throw new NotPermittedException();
 	}
 
 	#[\Override]
@@ -129,7 +113,8 @@ class TeamResourceProvider implements ITeamOwnedResourceProvider {
 			$this->l->t('Announcements'),
 			$this->urlGenerator->linkToRouteAbsolute('announcementcenter.page.index', ['team' => $teamId]),
 			iconSvg: self::ICON,
-			canDelete: true,
+			// Relative, so the Teams app resolves it for the origin the browser uses
+			referenceUrl: $this->urlGenerator->linkToRoute('announcementcenter.page.index', ['team' => $teamId]),
 		);
 	}
 }
