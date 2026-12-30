@@ -46,6 +46,26 @@ class AnnouncementMapperTest extends TestCase {
 		return $this->mapper->insert($announcement);
 	}
 
+	public function testRemoveGroupFromScheduled(): void {
+		$only = $this->insert('only');
+		$only->setGroupsEncode(['gid1']);
+		$this->mapper->update($only);
+		$mixed = $this->insert('mixed');
+		$mixed->setGroupsEncode(['gid1', 'gid2']);
+		$this->mapper->update($mixed);
+		$other = $this->insert('other');
+		$other->setGroupsEncode(['gid2']);
+		$this->mapper->update($other);
+		$everyone = $this->insert('everyone');
+
+		$this->mapper->removeGroupFromScheduled('gid1');
+
+		self::assertSame([''], $this->mapper->getById($only->getId())->getGroupsDecode());
+		self::assertSame(['', 'gid2'], $this->mapper->getById($mixed->getId())->getGroupsDecode());
+		self::assertSame(['gid2'], $this->mapper->getById($other->getId())->getGroupsDecode());
+		self::assertSame([], $this->mapper->getById($everyone->getId())->getGroupsDecode());
+	}
+
 	public function testRemoveAuthor(): void {
 		$announcement = $this->insert('subject');
 		$other = $this->insert('other');

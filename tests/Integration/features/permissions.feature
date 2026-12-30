@@ -147,6 +147,19 @@ Feature: permissions
     When user "test2" tries to announce "World"
     Then the request fails with 403 and error "Logged in user must be an announcer"
 
+  Scenario: A new group does not inherit the scheduled announcements of a deleted group with the same id
+    Given user "admin" announces "Later" with
+      | groups       | ["group1"] |
+      | scheduleTime | 4102444800 |
+    When group "group1" is deleted
+    And user "test2" is member of group "group1"
+    Then user "admin" sees the following announcements
+      | subject | groups | schedule_time |
+      | Later   | []     | 4102444800    |
+    When user "admin" tries to update announcement "Later" with
+      | groups | [] |
+    Then the request fails with 400 and error "The groups of this announcement do not exist anymore, select who should see it"
+
   Scenario: Announcements of a deleted user are kept without author
     Given app config "restrict_to_own_groups" is set to yes
     And user "test1" announces "Hello" with
