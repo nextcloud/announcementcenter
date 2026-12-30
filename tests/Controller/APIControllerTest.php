@@ -127,9 +127,7 @@ class APIControllerTest extends TestCase {
 	}
 
 	protected function assertOperation(Operation $operation, CriticalActionPerformedEvent $event): void {
-		if (method_exists($event, 'getOperation')) {
-			self::assertSame($operation->value, $event->getOperation());
-		}
+		self::assertSame($operation->value, $event->getOperation());
 	}
 
 	protected function getUserMock(string $uid, string $displayName): IUser {
@@ -154,7 +152,7 @@ class APIControllerTest extends TestCase {
 	#[DataProvider('dataDelete')]
 	public function testDelete(int $id, bool $isAdmin, int $statusCode): void {
 		$this->manager->expects(self::once())
-			->method('checkIsAdmin')
+			->method('canAnnounce')
 			->willReturn($isAdmin);
 
 		if ($isAdmin) {
@@ -189,7 +187,7 @@ class APIControllerTest extends TestCase {
 
 	public function testRemoveNotifications(): void {
 		$this->manager->expects(self::once())
-			->method('checkIsAdmin')
+			->method('canAnnounce')
 			->willReturn(true);
 		$this->manager->method('canManage')
 			->willReturn(true);
@@ -219,7 +217,7 @@ class APIControllerTest extends TestCase {
 
 	public function testRemoveNotificationsNoAdmin(): void {
 		$this->manager->expects(self::once())
-			->method('checkIsAdmin')
+			->method('canAnnounce')
 			->willReturn(false);
 		$this->manager->expects(self::never())
 			->method('removeNotifications');
@@ -231,7 +229,7 @@ class APIControllerTest extends TestCase {
 	}
 
 	public function testDeleteAndRemoveNotificationsNotManageable(): void {
-		$this->manager->method('checkIsAdmin')
+		$this->manager->method('canAnnounce')
 			->willReturn(true);
 		$this->manager->method('canManage')
 			->willReturn(false);
@@ -266,14 +264,30 @@ class APIControllerTest extends TestCase {
 			->with($announcement)
 			->willReturn($canManage);
 		$this->manager->method('getGroups')
-			->willReturn(['everyone']);
+			->willReturn(['everyone', 'gid1', 'deleted', 'team:t1', 'team:t2']);
+		$this->manager->method('getGroupDisplayName')
+			->willReturnMap([['gid1', 'Group One'], ['deleted', null], ['team:t1', 'Team One'], ['team:t2', '']]);
 
 		$data = $this->getController()->get()->getData()[0];
 
-		self::assertSame($canManage ? [['id' => 'everyone', 'name' => 'everyone']] : null, $data['groups']);
+		self::assertSame($canManage ? [
+			['id' => 'everyone', 'name' => 'everyone'],
+			['id' => 'gid1', 'name' => 'Group One'],
+			['id' => 'team:t1', 'name' => 'Team One'],
+			['id' => 'team:t2', 'name' => 'Team you are not a member of'],
+		] : null, $data['groups']);
 		self::assertSame($canManage, array_key_exists('notifications', $data));
 		self::assertSame($canManage, array_key_exists('schedule_time', $data));
 		self::assertSame('info', $data['level']);
+	}
+
+	public function testGetOfTeam(): void {
+		$this->manager->expects(self::once())
+			->method('getAnnouncements')
+			->with(5, 7, 't1')
+			->willReturn([]);
+
+		self::assertSame([], $this->getController()->get(5, 't1')->getData());
 	}
 
 	public static function dataGetAuthor(): array {
@@ -307,7 +321,7 @@ class APIControllerTest extends TestCase {
 	}
 
 	public function testRemoveNotificationsInvisibleAnnouncement(): void {
-		$this->manager->method('checkIsAdmin')
+		$this->manager->method('canAnnounce')
 			->willReturn(true);
 		$this->manager->method('getAnnouncement')
 			->with(42)
@@ -397,7 +411,7 @@ class APIControllerTest extends TestCase {
 		$this->manager->method('canAnnounceTo')
 			->willReturn(true);
 		$this->manager
-			->method('checkIsAdmin')
+			->method('canAnnounce')
 			->willReturn(true);
 		$this->userSession
 			->method('getUser')
@@ -441,7 +455,7 @@ class APIControllerTest extends TestCase {
 		$announcement->setSubject('subject');
 		$announcement->setMessage('message');
 
-		$this->manager->method('checkIsAdmin')
+		$this->manager->method('canAnnounce')
 			->willReturn($isAdmin);
 		if ($visible) {
 			$this->manager->method('getAnnouncement')
@@ -453,8 +467,10 @@ class APIControllerTest extends TestCase {
 		}
 		$this->manager->method('canManage')
 			->willReturn($canManage);
+		$this->manager->method('getGroups')
+			->willReturn(['team:t2']);
 		$this->manager->method('canAnnounceTo')
-			->with(['gid1', 'gid2'])
+			->with(['gid1', 'gid2'], ['team:t2'])
 			->willReturn($canAnnounceTo);
 		$this->notificationType->method('setNotificationTypes')
 			->with(true, false, true)
@@ -516,7 +532,7 @@ class APIControllerTest extends TestCase {
 		$this->manager->method('canAnnounceTo')
 			->willReturn(true);
 		$this->manager->expects(self::once())
-			->method('checkIsAdmin')
+			->method('canAnnounce')
 			->willReturn(true);
 		$this->userSession->expects(self::once())
 			->method('getUser')
@@ -554,7 +570,7 @@ class APIControllerTest extends TestCase {
 
 	#[DataProvider('dataDeniedRequestsAreLogged')]
 	public function testDeniedRequestsAreLogged(bool $isAdmin, bool $canManage, bool $canAnnounceTo, string $method, array $arguments, string $expectedAction): void {
-		$this->manager->method('checkIsAdmin')
+		$this->manager->method('canAnnounce')
 			->willReturn($isAdmin);
 		$this->manager->method('canManage')
 			->willReturn($canManage);
@@ -577,7 +593,7 @@ class APIControllerTest extends TestCase {
 
 	public function testAddNoAdmin(): void {
 		$this->manager->expects(self::once())
-			->method('checkIsAdmin')
+			->method('canAnnounce')
 			->willReturn(false);
 
 		$this->manager->expects(self::never())
@@ -592,7 +608,7 @@ class APIControllerTest extends TestCase {
 	}
 
 	public function testAddForeignGroup(): void {
-		$this->manager->method('checkIsAdmin')
+		$this->manager->method('canAnnounce')
 			->willReturn(true);
 		$this->manager->expects(self::once())
 			->method('canAnnounceTo')

@@ -29,6 +29,7 @@ use OCP\Mail\IMailer;
 use OCP\Mail\IMessage;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
+use OCP\Teams\ITeamManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -48,6 +49,7 @@ class NotificationQueueJobTest extends TestCase {
 	protected IURLGenerator&MockObject $urlGenerator;
 	protected IL10N&MockObject $l10n;
 	protected Setting&MockObject $setting;
+	protected ITeamManager&MockObject $teamManager;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -67,6 +69,7 @@ class NotificationQueueJobTest extends TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->setting = $this->createMock(Setting::class);
+		$this->teamManager = $this->createMock(ITeamManager::class);
 	}
 
 	protected function getJob(array $methods = []) {
@@ -85,6 +88,7 @@ class NotificationQueueJobTest extends TestCase {
 				$this->urlGenerator,
 				$this->l10n,
 				$this->setting,
+				$this->teamManager,
 			);
 		}
 
@@ -103,6 +107,7 @@ class NotificationQueueJobTest extends TestCase {
 				$this->urlGenerator,
 				$this->l10n,
 				$this->setting,
+				$this->teamManager,
 			])
 			->onlyMethods($methods)
 			->getMock();
@@ -567,6 +572,28 @@ class NotificationQueueJobTest extends TestCase {
 			->method('notify');
 
 		self::invokePrivate($job, 'createPublicityGroups', ['author', $event, $notification, $email, ['gid0', 'gid1', 'gid2', 'gid3'], $publicity]);
+		self::invokePrivate($job, 'flushActivities', [$event]);
+	}
+
+	public function testCreatePublicityTeam(): void {
+		$event = $this->createMock(IEvent::class);
+		$this->manager->method('hasTeamSupport')
+			->willReturn(true);
+		$this->manager->method('getTeamId')
+			->willReturnMap([['team:t1', 't1'], ['gid1', null]]);
+		$this->teamManager->method('getLocalMembersOfTeam')
+			->with('t1', null)
+			->willReturn([$this->getUserMock('u1', 'User One'), $this->getUserMock('u2', 'User Two')]);
+		$this->groupManager->method('get')
+			->with('gid1')
+			->willReturn($this->getGroupMock([$this->getUserMock('u2', 'User Two'), $this->getUserMock('u3', 'User Three')]));
+
+		$this->activityManager->expects(self::once())
+			->method('bulkPublish')
+			->with($event, ['u1', 'u2', 'u3'], $this->setting);
+
+		$job = $this->getJob();
+		self::invokePrivate($job, 'createPublicityGroups', ['author', $event, $this->createMock(INotification::class), $this->createMock(IMessage::class), ['team:t1', 'gid1'], ['activities' => true]]);
 		self::invokePrivate($job, 'flushActivities', [$event]);
 	}
 

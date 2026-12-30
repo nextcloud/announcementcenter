@@ -8,18 +8,20 @@ declare(strict_types=1);
 
 namespace OCA\AnnouncementCenter\Listener;
 
+use OCA\AnnouncementCenter\Manager;
 use OCA\AnnouncementCenter\Model\AnnouncementMapper;
 use OCA\AnnouncementCenter\Model\GroupMapper;
+use OCA\Circles\Events\CircleDestroyedEvent;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\Group\Events\GroupDeletedEvent;
 
 /**
- * Removes the access of a deleted group, so a new group
+ * Removes the access of a deleted group or team, so a new one
  * with the same id does not inherit it
  *
- * @template-implements IEventListener<GroupDeletedEvent>
+ * @template-implements IEventListener<Event>
  */
 class GroupDeletedListener implements IEventListener {
 	public function __construct(
@@ -31,11 +33,14 @@ class GroupDeletedListener implements IEventListener {
 
 	#[\Override]
 	public function handle(Event $event): void {
-		if (!$event instanceof GroupDeletedEvent) {
+		if ($event instanceof GroupDeletedEvent) {
+			$gid = $event->getGroup()->getGID();
+		} elseif ($event instanceof CircleDestroyedEvent) {
+			$gid = Manager::TEAM_PREFIX . $event->getCircle()->getSingleId();
+		} else {
 			return;
 		}
 
-		$gid = $event->getGroup()->getGID();
 		$this->groupMapper->deleteForGroup($gid);
 		$this->announcementMapper->removeGroupFromScheduled($gid);
 

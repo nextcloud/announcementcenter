@@ -17,7 +17,6 @@ use OCP\Activity\IManager as IActivityManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\QueuedJob;
 use OCP\IAppConfig;
-use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -29,6 +28,7 @@ use OCP\Mail\IMailer;
 use OCP\Mail\IMessage;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
+use OCP\Teams\ITeamManager;
 use Psr\Log\LoggerInterface;
 
 class NotificationQueueJob extends QueuedJob {
@@ -55,6 +55,7 @@ class NotificationQueueJob extends QueuedJob {
 		private readonly IURLGenerator $urlGenerator,
 		private readonly IL10N $l10n,
 		private readonly Setting $activitySetting,
+		private readonly ITeamManager $teamManager,
 	) {
 		parent::__construct($time);
 	}
@@ -119,7 +120,7 @@ class NotificationQueueJob extends QueuedJob {
 		// Members of excluded groups were notified before the groups were added
 		$this->notifiedUsers = [];
 		foreach ($publicity['excludeGroups'] ?? [] as $gid) {
-			foreach ($this->groupManager->get($gid)?->getUsers() ?? [] as $user) {
+			foreach ($this->getUsers($gid) as $user) {
 				$this->notifiedUsers[$user->getUID()] = true;
 			}
 		}
@@ -224,6 +225,19 @@ class NotificationQueueJob extends QueuedJob {
 	}
 
 	/**
+	 * @param string $id Id of a group, or of a team with the {@see Manager::TEAM_PREFIX}
+	 * @return IUser[] The local users that are a member, none when the group or team does not exist
+	 */
+	protected function getUsers(string $id): array {
+		$teamId = $this->manager->getTeamId($id);
+		if ($teamId === null) {
+			return $this->groupManager->get($id)?->getUsers() ?? [];
+		}
+
+		return $this->manager->hasTeamSupport() ? $this->teamManager->getLocalMembersOfTeam($teamId, null) : [];
+	}
+
+	/**
 	 * @param string $authorId
 	 * @param IEvent $event
 	 * @param INotification $notification
@@ -232,13 +246,7 @@ class NotificationQueueJob extends QueuedJob {
 	 */
 	protected function createPublicityGroups(string $authorId, IEvent $event, INotification $notification, IMessage $email, array $groups, array $publicity): void {
 		foreach ($groups as $gid) {
-			$group = $this->groupManager->get($gid);
-			if (!($group instanceof IGroup)) {
-				continue;
-			}
-
-			$users = $group->getUsers();
-			foreach ($users as $user) {
+			foreach ($this->getUsers($gid) as $user) {
 				if (!$this->enabledForGuestsUsers && $user->getBackend() instanceof UserBackend) {
 					continue;
 				}

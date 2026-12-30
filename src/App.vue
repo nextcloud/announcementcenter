@@ -10,40 +10,12 @@
 				<div class="app-wrapper__main">
 					<NewForm v-if="isAdmin" />
 
-					<transition-group name="fade-collapse" tag="div">
-						<Announcement
-							v-for="announcement in announcements"
-							:key="announcement.id"
-							:class="{ 'announcement--active': announcement.id === activeId }"
-							:isAdmin="isAdmin && announcement.groups !== null"
-							:authorId="announcement.author_id"
-							:editTime="announcement.edit_time"
-							:scheduleTime="announcement.schedule_time"
-							:deleteTime="announcement.delete_time"
-							v-bind="announcement"
-							@click="onClickAnnouncement" />
-					</transition-group>
-
-					<div
-						v-if="hasMore && announcements.length"
-						:ref="observeLoadMore"
-						class="load-more">
-						<NcButton
-							:disabled="loading"
-							variant="secondary"
-							@click="loadAnnouncements">
-							{{ t('announcementcenter', 'Load more') }}
-						</NcButton>
-					</div>
-
-					<NcEmptyContent
-						v-if="!announcements.length"
-						:name="t('announcementcenter', 'No announcements')"
-						:description="t('announcementcenter', 'There are currently no announcements …')">
-						<template #icon>
-							<span class="icon-announcementcenter-dark" />
-						</template>
-					</NcEmptyContent>
+					<AnnouncementList
+						ref="list"
+						:team
+						:isAdmin
+						:activeId
+						@click="onClickAnnouncement" />
 				</div>
 
 				<div v-if="canChangeSettings" class="app-wrapper__settings">
@@ -80,27 +52,22 @@ import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
-import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
-import Announcement from './Components/Announcement.vue'
+import AnnouncementList from './Components/AnnouncementList.vue'
 import NewForm from './Components/NewForm.vue'
 import SettingsDialog from './Components/SettingsDialog.vue'
-import { getAnnouncements, markNotificationRead } from './services/announcementsService.js'
-
-// Page size of the announcements API
-const PAGE_SIZE = 7
+import { markNotificationRead } from './services/announcementsService.js'
 
 export default {
 	name: 'App',
 
 	components: {
-		Announcement,
+		AnnouncementList,
 		IconCogOutline,
 		NcAppContent,
 		NcAppSidebar,
 		NcButton,
 		NcContent,
-		NcEmptyContent,
 		NewForm,
 		SettingsDialog,
 	},
@@ -112,19 +79,11 @@ export default {
 			settingsOpen: false,
 			commentsView: null,
 			activeId: 0,
-			hasMore: true,
-			loading: false,
+			team: loadState('announcementcenter', 'team', ''),
 		}
 	},
 
 	computed: {
-		announcements() {
-			const announcements = this.$store.getters.announcements
-			return announcements.sort((a1, a2) => {
-				return a2.time - a1.time || a2.id - a1.id
-			})
-		},
-
 		activeAnnouncement() {
 			return this.$store.getters.announcement(this.activeId)
 		},
@@ -141,27 +100,16 @@ export default {
 		},
 	},
 
-	created() {
-		this.observer = new IntersectionObserver(([entry]) => {
-			if (entry.isIntersecting) {
-				this.loadAnnouncements()
-			}
-		}, { rootMargin: '300px' })
-	},
-
-	beforeUnmount() {
-		this.observer?.disconnect()
-	},
-
 	async mounted() {
-		await this.loadAnnouncements()
+		const list = this.$refs.list
+		await list.initialLoad
 
 		const activeId = loadState('announcementcenter', 'activeId', 0)
 		if (activeId !== 0) {
 			markNotificationRead(activeId).catch((e) => console.error(e))
 			// ponytail: pages through the list until the linked announcement is found, fetch it by id if lists get huge
-			while (!this.$store.getters.announcement(activeId) && this.hasMore) {
-				await this.loadAnnouncements()
+			while (!this.$store.getters.announcement(activeId) && list.hasMore) {
+				await list.loadAnnouncements()
 			}
 
 			await this.onClickAnnouncement(activeId)
@@ -181,37 +129,6 @@ export default {
 		onAdminGroupsChanged(adminGroups) {
 			const userGroups = loadState('announcementcenter', 'userGroups')
 			this.isAdmin = adminGroups.some((group) => userGroups.includes(group))
-		},
-
-		/**
-		 * (Re-)observe the "Load more" button, so it also triggers while it stays visible after a render
-		 *
-		 * @param {HTMLElement|null} el the button wrapper
-		 */
-		observeLoadMore(el) {
-			this.observer.disconnect()
-			if (el) {
-				this.observer.observe(el)
-			}
-		},
-
-		async loadAnnouncements() {
-			if (!this.hasMore || this.loading) {
-				return
-			}
-
-			this.loading = true
-			try {
-				const response = await getAnnouncements(this.announcements.at(-1)?.id)
-				const announcements = response.data?.ocs?.data || []
-				this.hasMore = announcements.length === PAGE_SIZE
-
-				announcements.forEach((announcement) => {
-					this.$store.dispatch('addAnnouncement', announcement)
-				})
-			} finally {
-				this.loading = false
-			}
 		},
 
 		/**
@@ -280,38 +197,9 @@ export default {
 	}
 }
 
-.load-more {
-	display: flex;
-	justify-content: center;
-	margin-bottom: 3em;
-}
-
 :deep(.comments) {
 	overflow: hidden auto;
 	height: 100%;
 }
 
-:deep(.empty-content__icon span) {
-	width: 64px;
-	height: 64px;
-	background-size: 64px;
-}
-
-.fade-enter-active,
-.fade-leave-active,
-.fade-collapse-enter-active,
-.fade-collapse-leave-active {
-	transition: opacity var(--animation-quick), max-height var(--animation-quick);
-}
-
-.fade-collapse-enter,
-.fade-collapse-leave-to {
-	opacity: 0;
-	max-height: 0;
-}
-
-.fade-enter,
-.fade-leave-to {
-	opacity: 0;
-}
 </style>

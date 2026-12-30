@@ -27,12 +27,15 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IDBConnection;
+use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
+use OCP\Teams\ITeamManager;
+use OCP\Teams\Team;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
@@ -53,7 +56,10 @@ class ManagerTest extends TestCase {
 	protected IEventDispatcher&MockObject $eventDispatcher;
 	protected IAppConfig&MockObject $appConfig;
 	protected ICache&MockObject $unreadCache;
-	protected Manager $manager;
+	protected ITeamManager&MockObject $teamManager;
+	protected Manager&MockObject $manager;
+	/** @var array<string, string> */
+	protected array $managedTeams = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -81,23 +87,42 @@ class ManagerTest extends TestCase {
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($this->unreadCache);
 		$this->db = $this->createMock(IDBConnection::class);
+		$this->teamManager = $this->createMock(ITeamManager::class);
+		$this->teamManager->method('hasTeamSupport')->willReturn(true);
+		$team = new Team('t1', 'Team One', null);
+		// Team t2 exists, but is not shown to the user
+		$this->teamManager->method('getTeam')
+			->willReturnCallback(static fn (string $id, ?string $userId = null): ?Team => match (true) {
+				$id === 't1' => $team,
+				$id === 't2' && $userId === null => new Team('t2', 'Team Two', null),
+				default => null,
+			});
+		$this->teamManager->method('getTeamsForUser')
+			->willReturnCallback(static fn (string $userId): array => $userId === 'uid' ? [$team] : []);
 
-		$this->manager = new Manager(
-			$this->announcementMapper,
-			$this->groupMapper,
-			$this->reactionMapper,
-			$this->groupManager,
-			$this->userManager,
-			$this->notificationManager,
-			$this->commentsManager,
-			$this->jobList,
-			$this->userSession,
-			$this->notificationType,
-			$this->eventDispatcher,
-			$this->appConfig,
-			$cacheFactory,
-			$this->db,
-		);
+		// The teams the user manages are only looked up for users that are not an announcer
+		$this->manager = $this->getMockBuilder(Manager::class)
+			->setConstructorArgs([
+				$this->announcementMapper,
+				$this->groupMapper,
+				$this->reactionMapper,
+				$this->groupManager,
+				$this->userManager,
+				$this->notificationManager,
+				$this->commentsManager,
+				$this->jobList,
+				$this->userSession,
+				$this->notificationType,
+				$this->eventDispatcher,
+				$this->appConfig,
+				$cacheFactory,
+				$this->db,
+				$this->teamManager,
+			])
+			->onlyMethods(['loadManagedTeams'])
+			->getMock();
+		$this->manager->method('loadManagedTeams')
+			->willReturnCallback(fn (): array => $this->managedTeams);
 
 		$query = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
 		$query->delete('announcements')->executeStatement();
@@ -470,6 +495,68 @@ class ManagerTest extends TestCase {
 		$this->manager->announce('foo', '', '', 0, ['gid1', 'typo'], false, 7);
 	}
 
+	public function testGetGroupDisplayName(): void {
+		$group = $this->createMock(IGroup::class);
+		$group->method('getDisplayName')->willReturn('Group One');
+		$this->groupManager->method('get')
+			->willReturnMap([['gid1', $group], ['gone', null]]);
+
+		self::assertSame('Group One', $this->manager->getGroupDisplayName('gid1'));
+		self::assertNull($this->manager->getGroupDisplayName('gone'));
+		$this->setUserGroups([]);
+		self::assertSame('Team One', $this->manager->getGroupDisplayName('team:t1'));
+		self::assertSame('', $this->manager->getGroupDisplayName('team:t2'));
+		self::assertNull($this->manager->getGroupDisplayName('team:gone'));
+	}
+
+	public static function dataGetAnnouncementsOfTeam(): array {
+		return [
+			'member' => ['t1', true],
+			'not a member' => ['t2', false],
+		];
+	}
+
+	#[DataProvider('dataGetAnnouncementsOfTeam')]
+	public function testGetAnnouncementsOfTeam(string $team, bool $isMember): void {
+		$this->setUserGroups(['admin']);
+		$announcement = new Announcement();
+		$this->announcementMapper->expects($isMember ? self::once() : self::never())
+			->method('getAnnouncements')
+			->with(['team:' . $team], 5, 7)
+			->willReturn([$announcement]);
+
+		self::assertSame($isMember ? [$announcement] : [], $this->manager->getAnnouncements(5, team: $team));
+	}
+
+	public function testGetAnnouncementsOfTeamWithoutUser(): void {
+		$this->setUserGroups(null);
+		$this->announcementMapper->expects(self::never())
+			->method('getAnnouncements');
+
+		self::assertSame([], $this->manager->getAnnouncements(team: 't1'));
+	}
+
+	public function testGetTeamsOfAnnouncement(): void {
+		$announcement = new Announcement();
+		$this->announcementMapper->method('getById')
+			->willReturnCallback(static fn (int $id): Announcement => $id === 7 ? $announcement : throw new DoesNotExistException(''));
+		$this->groupMapper->method('getGroupsForAnnouncement')
+			->with($announcement)
+			->willReturn(['gid1', 'team:t1', 'team:t2']);
+
+		self::assertSame(['t1', 't2'], $this->manager->getTeamsOfAnnouncement(7));
+		self::assertSame([], $this->manager->getTeamsOfAnnouncement(8));
+	}
+
+	public function testAnnounceUnknownTeam(): void {
+		$this->announcementMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionCode(5);
+		$this->manager->announce('foo', '', '', 0, ['team:t1', 'team:gone'], false, 7);
+	}
+
 	public static function dataAnnounceInvalidGroups(): array {
 		return [
 			'integer' => [[1]],
@@ -510,6 +597,8 @@ class ManagerTest extends TestCase {
 			'one group deleted' => [['gid1', 'gid2'], ['gid2'], ['gid2']],
 			'all groups deleted' => [['gid1', 'gid2'], [], []],
 			'everyone and a deleted group' => [['everyone', 'gid1'], [], []],
+			'team and group' => [['team:t1', 'gid1'], ['gid1'], ['team:t1', 'gid1']],
+			'deleted team' => [['team:gone'], [], []],
 			'stored invalid entries only' => [[1, ['gid1']], ['gid1'], []],
 			'stored invalid entry and a group' => [[1, 'gid1'], ['gid1'], ['gid1']],
 		];
@@ -910,30 +999,98 @@ class ManagerTest extends TestCase {
 	public static function dataCanAnnounceTo(): array {
 		return [
 			'not restricted' => [false, false, ['gid1'], [], true],
+			'not restricted, foreign group and own team' => [false, false, [], ['gid2', 'team:t1'], true],
+			'not restricted, foreign team' => [false, false, [], ['team:t2'], false],
+			'not restricted, kept foreign team' => [false, false, [], ['team:t2'], true, ['team:t2']],
 			'admin' => [true, true, ['gid1'], [], true],
+			'admin, foreign team' => [false, true, [], ['team:t2'], true],
 			'own groups' => [true, false, ['gid1', 'gid2'], ['gid1', 'gid2'], true],
 			'foreign group' => [true, false, ['gid1'], ['gid1', 'gid2'], false],
+			'own team' => [true, false, [], ['team:t1'], true],
+			'foreign team' => [true, false, ['gid1'], ['gid1', 'team:t2'], false],
 			'everyone' => [true, false, ['gid1'], [], false],
 		];
 	}
 
 	#[DataProvider('dataCanAnnounceTo')]
-	public function testCanAnnounceTo(bool $restrict, bool $isAdmin, array $userGroups, array $groups, bool $expected): void {
+	public function testCanAnnounceTo(bool $restrict, bool $isAdmin, array $userGroups, array $groups, bool $expected, array $currentGroups = []): void {
 		$this->appConfig->method('getAppValueBool')
 			->with('restrict_to_own_groups')
 			->willReturn($restrict);
+		$this->appConfig->method('getAppValueArray')
+			->willReturn(['admin']);
 		$this->setUserGroups($userGroups);
+		$this->groupManager->method('isInGroup')
+			->willReturn(true);
 		$this->groupManager->method('isAdmin')
 			->with('uid')
 			->willReturn($isAdmin);
 
+		self::assertSame($expected, $this->manager->canAnnounceTo($groups, $currentGroups));
+	}
+
+	public static function dataTeamOwner(): array {
+		return [
+			'owned team' => [true, ['t1' => 'Team One'], ['team:t1'], true],
+			'team the user is only a member of' => [true, [], ['team:t1'], false],
+			'also a group' => [true, ['t1' => 'Team One'], ['team:t1', 'gid1'], false],
+			'everyone' => [true, ['t1' => 'Team One'], [], false],
+			'team owners are not allowed to announce' => [false, ['t1' => 'Team One'], ['team:t1'], false],
+			'server admin that is not an announcer' => [true, ['t1' => 'Team One'], ['team:t2'], false, true],
+		];
+	}
+
+	/**
+	 * A user that is not an announcer, as server admin they are also not restricted by `restrict_to_own_groups`
+	 */
+	protected function setTeamOwner(bool $enabled, array $managedTeams, bool $isServerAdmin = false): void {
+		$this->managedTeams = $managedTeams;
+		$this->appConfig->method('getAppValueBool')
+			->willReturnMap([
+				['team_owners_announce', true, $enabled],
+				['restrict_to_own_groups', false, false],
+			]);
+		$this->appConfig->method('getAppValueArray')
+			->willReturn(['admin']);
+		$this->setUserGroups(['gid1']);
+		$this->groupManager->method('isInGroup')
+			->willReturn(false);
+		$this->groupManager->method('isAdmin')
+			->willReturn($isServerAdmin);
+	}
+
+	#[DataProvider('dataTeamOwner')]
+	public function testCanAnnounceToAsTeamOwner(bool $enabled, array $managedTeams, array $groups, bool $expected, bool $isServerAdmin = false): void {
+		$this->setTeamOwner($enabled, $managedTeams, $isServerAdmin);
+
+		self::assertSame($enabled && $managedTeams !== [], $this->manager->canAnnounce());
 		self::assertSame($expected, $this->manager->canAnnounceTo($groups));
+	}
+
+	#[DataProvider('dataTeamOwner')]
+	public function testCanManageAsTeamOwner(bool $enabled, array $managedTeams, array $groups, bool $expected, bool $isServerAdmin = false): void {
+		$announcement = $this->mockReactableAnnouncement(true, $groups === [] ? ['everyone'] : $groups);
+		$announcement->setUser('other');
+		$this->setTeamOwner($enabled, $managedTeams, $isServerAdmin);
+
+		self::assertSame($expected, $this->manager->canManage($announcement));
+	}
+
+	public function testCanManageOwnAnnouncementAsTeamOwner(): void {
+		$announcement = $this->mockReactableAnnouncement(true, ['team:t2']);
+		$announcement->setUser('uid');
+		$this->setTeamOwner(true, ['t1' => 'Team One']);
+
+		self::assertTrue($this->manager->canManage($announcement));
 	}
 
 	public static function dataGetAnnouncementRestrictedToOwnGroups(): array {
 		return [
 			'own group' => ['other', ['gid1'], true],
 			'foreign group' => ['other', ['gid2'], false],
+			'own team' => ['other', ['team:t1'], true],
+			'foreign team' => ['other', ['team:t2'], false],
+			'group with the id of a team' => ['other', ['team:gid3'], false],
 			'own announcement' => ['uid', [], true],
 		];
 	}
@@ -944,7 +1101,7 @@ class ManagerTest extends TestCase {
 		$announcement->setUser($author);
 		$this->appConfig->method('getAppValueBool')
 			->willReturn(true);
-		$this->setUserGroups(['admin', 'gid1']);
+		$this->setUserGroups(['admin', 'gid1', 'team:gid3']);
 		$this->groupManager->method('isInGroup')
 			->willReturn(true);
 

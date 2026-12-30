@@ -23,6 +23,10 @@
 					:label="t('announcementcenter', 'Limit posting to own groups')"
 					:description="t('announcementcenter', 'Except for administrators, announcements can only be posted to, and managed for, groups the author is a member of.')"
 					@update:modelValue="setRestrictToOwnGroups" />
+				<NcFormBoxSwitch
+					:modelValue="teamOwnersAnnounce"
+					:label="t('announcementcenter', 'Allow team owners and admins to announce to their own teams')"
+					@update:modelValue="setTeamOwnersAnnounce" />
 			</NcFormBox>
 		</NcAppSettingsSection>
 
@@ -95,6 +99,7 @@ export default {
 			defaults,
 			adminGroups: loadState('announcementcenter', 'adminGroups'),
 			restrictToOwnGroups: loadState('announcementcenter', 'restrictToOwnGroups'),
+			teamOwnersAnnounce: loadState('announcementcenter', 'teamOwnersAnnounce'),
 			activityEnabled: loadState('announcementcenter', 'activityEnabled'),
 			notificationsEnabled: loadState('announcementcenter', 'notificationsEnabled'),
 		}
@@ -131,6 +136,12 @@ export default {
 		setRestrictToOwnGroups(enabled) {
 			this.saveConfig('restrict_to_own_groups', enabled ? 'yes' : 'no', () => {
 				this.restrictToOwnGroups = enabled
+			})
+		},
+
+		setTeamOwnersAnnounce(enabled) {
+			this.saveConfig('team_owners_announce', enabled ? 'yes' : 'no', () => {
+				this.teamOwnersAnnounce = enabled
 			})
 		},
 

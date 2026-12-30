@@ -5,6 +5,15 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 9.0.0-dev.0 – TBD
+### Added
+- Announce to teams and show the announcements of a team in the Teams app
+  [#89](https://github.com/nextcloud/announcementcenter/issues/89)
+- Team owners and admins can announce to their own teams, can be disabled by administrators
+
+### Changed
+- Require Nextcloud 36+
+
 ## 8.0.0 – 2026-12-30
 ### Added
 - Show the number of unread announcements on the app icon in the navigation

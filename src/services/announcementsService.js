@@ -10,12 +10,14 @@ import { generateOcsUrl } from '@nextcloud/router'
  * Gets the announcements
  *
  * @param {number} [offset] The last announcement id loaded
+ * @param {string} [team] Only get the announcements published to this team
  * @return {object} The axios response
  */
-async function getAnnouncements(offset) {
+async function getAnnouncements(offset, team) {
 	return axios.get(generateOcsUrl('apps/announcementcenter/api/v1/announcements'), {
 		params: {
 			offset: offset || 0,
+			team: team || undefined,
 		},
 	})
 }
@@ -45,6 +47,23 @@ async function searchGroups(search) {
 	return axios.get(generateOcsUrl('apps/announcementcenter/api/v1/groups'), {
 		params: {
 			search: search || '',
+		},
+	})
+}
+
+/**
+ * Get the teams for posting an announcement
+ *
+ * @param {string} [search] Search term to autocomplete a team
+ * @return {object} The axios response
+ */
+async function searchTeams(search) {
+	return axios.get(generateOcsUrl('core/autocomplete/get'), {
+		params: {
+			search: search || '',
+			itemType: 'announcement',
+			// IShare::TYPE_CIRCLE
+			shareTypes: [7],
 		},
 	})
 }
@@ -169,6 +188,7 @@ export {
 	postAnnouncement,
 	removeNotifications,
 	searchGroups,
+	searchTeams,
 	searchUsers,
 	updateAnnouncement,
 }

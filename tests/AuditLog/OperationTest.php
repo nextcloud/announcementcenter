@@ -40,8 +40,6 @@ class OperationTest extends TestCase {
 	}
 
 	public static function assertOperation(Operation $operation, CriticalActionPerformedEvent $event): void {
-		if (method_exists($event, 'getOperation')) {
-			self::assertSame($operation->value, $event->getOperation());
-		}
+		self::assertSame($operation->value, $event->getOperation());
 	}
 }

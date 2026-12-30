@@ -129,6 +129,7 @@ import defaults from '../defaults.js'
 import {
 	postAnnouncement,
 	searchGroups,
+	searchTeams,
 	searchUsers,
 	updateAnnouncement,
 } from '../services/announcementsService.js'
@@ -198,11 +199,16 @@ export default {
 					}
 				: {}),
 
-			groups: (announcement?.groups ?? [])
-				.filter(({ id }) => id !== 'everyone')
-				.map(({ id, name }) => ({ id, label: name })),
+			groups: announcement
+				? (announcement.groups ?? [])
+						.filter(({ id }) => id !== 'everyone')
+						.map(({ id, name }) => ({ id, label: name }))
+				: this.getDefaultGroups(),
 
 			groupOptions: [],
+			teamsEnabled: loadState('announcementcenter', 'teamsEnabled', false),
+			// Only set for team owners and admins that are not an announcer
+			managedTeams: loadState('announcementcenter', 'managedTeams', null),
 			scheduleTime: announcement?.schedule_time ? new Date(announcement.schedule_time * 1000) : null,
 			deleteTime: announcement?.delete_time ? new Date(announcement.delete_time * 1000) : null,
 			notify: false,
@@ -241,12 +247,20 @@ export default {
 			Object.assign(this, this.defaults)
 		},
 
+		/**
+		 * The team whose announcements are listed, when the user can see it
+		 */
+		getDefaultGroups() {
+			const label = loadState('announcementcenter', 'teamName', '')
+			return label ? [{ id: 'team:' + loadState('announcementcenter', 'team', ''), label }] : []
+		},
+
 		resetForm() {
 			this.subject = ''
 			this.level = null
 			this.message = ''
 			this.applyDefaults()
-			this.groups = []
+			this.groups = this.getDefaultGroups()
 			this.scheduleTime = null
 			this.deleteTime = null
 		},
@@ -277,10 +291,19 @@ export default {
 		},
 
 		async searchGroups(search) {
-			const response = await searchGroups(search)
+			if (this.managedTeams) {
+				this.groupOptions = this.managedTeams.filter(({ label }) => label.toLowerCase().includes(search.toLowerCase()))
+				return
+			}
+			const [groups, teams] = await Promise.all([
+				searchGroups(search),
+				// Announcing to groups keeps working when the team search fails
+				this.teamsEnabled ? searchTeams(search).catch(() => null) : null,
+			])
 			this.groupOptions = [
 				...(this.everyoneSelectable ? [{ id: 'everyone', label: t('announcementcenter', 'Everyone') }] : []),
-				...response.data.ocs.data,
+				...groups.data.ocs.data,
+				...(teams?.data.ocs.data ?? []).map(({ id, label }) => ({ id: 'team:' + id, label })),
 			]
 		},
 

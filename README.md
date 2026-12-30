@@ -21,7 +21,7 @@ For further information see the [Changelog](https://github.com/nextcloud/announc
 
 ## Audit log
 
-When the `admin_audit` app is enabled, these actions are written to the audit log. On Nextcloud 36 and later each entry carries the operation id. Announcers are the members of the groups that are allowed to post announcements.
+When the `admin_audit` app is enabled, these actions are written to the audit log. Each entry carries the operation id. Announcers are the members of the groups that are allowed to post announcements.
 
 | Operation | Logged when |
 | --- | --- |

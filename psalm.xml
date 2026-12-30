@@ -23,7 +23,14 @@
 	<extraFiles>
 		<directory name="vendor" />
 		<directory name="vendor-bin" />
+		<ignoreFiles>
+			<!-- Older than the nextcloud/ocp the app requires -->
+			<directory name="vendor-bin/rector/vendor/nextcloud/ocp" />
+		</ignoreFiles>
 	</extraFiles>
+	<stubs>
+		<file name="tests/stubs/oca_circles.php" preloadClasses="true" />
+	</stubs>
 	<issueHandlers>
 		<UndefinedClass>
 			<errorLevel type="suppress">
