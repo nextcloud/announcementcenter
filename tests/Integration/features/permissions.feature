@@ -128,3 +128,17 @@ Feature: permissions
       | subject  | author_id | groups       |
       | Everyone | admin     | ["everyone"] |
       | Hello    | test1     | ["group2"]   |
+
+  Scenario: A new group does not inherit the access of a deleted group with the same id
+    Given user "admin" announces "Hello" with
+      | groups | ["group1"] |
+    When group "group1" is deleted
+    And group "posters" is deleted
+    And user "test2" is member of group "group1"
+    And user "test2" is member of group "posters"
+    Then user "test2" sees no announcements
+    And user "admin" sees the following announcements
+      | subject | groups |
+      | Hello   | []     |
+    When user "test2" tries to announce "World"
+    Then the request fails with 403 and error "Logged in user must be an admin"
