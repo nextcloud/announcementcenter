@@ -123,9 +123,6 @@ class AnnouncementSchedulerProcessorTest extends TestCase {
 			->method('publishAnnouncement')
 			->willReturn(true);
 
-		$this->mapper->expects($this->getMatcher($expectedPublish))
-			->method('resetScheduleTimeById');
-
 		// delete part
 		$this->manager->expects($this->getMatcher($expectedDelete))
 			->method('delete');
@@ -161,8 +158,6 @@ class AnnouncementSchedulerProcessorTest extends TestCase {
 		$this->manager->expects($this->exactly(2))
 			->method('publishAnnouncement')
 			->willReturnOnConsecutiveCalls($this->throwException(new \TypeError()), true);
-		$this->mapper->expects($this->once())
-			->method('resetScheduleTimeById');
 		$this->manager->expects($this->exactly(2))
 			->method('delete')
 			->willReturnOnConsecutiveCalls($this->throwException(new \RuntimeException()), null);
@@ -184,8 +179,6 @@ class AnnouncementSchedulerProcessorTest extends TestCase {
 		$this->manager->expects($this->once())
 			->method('publishAnnouncement')
 			->willReturn(false);
-		$this->mapper->expects($this->never())
-			->method('resetScheduleTimeById');
 		$this->logger->expects($this->once())
 			->method('error');
 

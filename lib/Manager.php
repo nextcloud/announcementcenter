@@ -19,6 +19,7 @@ use OCA\AnnouncementCenter\Model\GroupMapper;
 use OCA\AnnouncementCenter\Model\NotificationType;
 use OCA\AnnouncementCenter\Model\ReactionMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\BackgroundJob\IJobList;
 use OCP\Comments\ICommentsManager;
@@ -26,6 +27,7 @@ use OCP\DB\Exception;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -34,6 +36,8 @@ use OCP\Notification\IManager as INotificationManager;
 use OCP\RichObjectStrings\IValidator;
 
 class Manager {
+	use TTransactional;
+
 	/** Maximum length of the JSON encoded list of group ids of an announcement */
 	public const int MAX_GROUPS_LENGTH = 4000;
 
@@ -80,6 +84,7 @@ class Manager {
 		protected IEventDispatcher $eventDispatcher,
 		protected IAppConfig $appConfig,
 		ICacheFactory $cacheFactory,
+		protected IDBConnection $db,
 	) {
 		$this->unreadCache = $cacheFactory->createDistributed('announcementcenter-unread');
 	}
@@ -106,12 +111,15 @@ class Manager {
 		$announcement->setScheduleTime($scheduledTime);
 		$announcement->setDeleteTime($deleteTime);
 		$announcement->setNotTypes($notificationOptions);
-		$this->announcementMapper->insert($announcement);
 
-		if (is_null($scheduledTime) || $scheduledTime === 0) {
-			$this->publishAnnouncement($announcement);
-		}
-		return $announcement;
+		return $this->atomic(function () use ($announcement, $scheduledTime): Announcement {
+			$this->announcementMapper->insert($announcement);
+
+			if (is_null($scheduledTime) || $scheduledTime === 0) {
+				$this->publishAnnouncement($announcement);
+			}
+			return $announcement;
+		}, $this->db);
 	}
 
 	/**
@@ -135,37 +143,39 @@ class Manager {
 		$announcement->setAllowReactions((int)$reactions);
 		$announcement->setDeleteTime($deleteTime);
 
-		if ($announcement->getScheduleTime()) {
-			$announcement->setNotTypes($notificationOptions);
-			$announcement->setScheduleTime($scheduledTime);
-			if (!$scheduledTime) {
-				$announcement->setTime($time);
+		return $this->atomic(function () use ($announcement, $notificationOptions, $time, $scheduledTime, $notify): Announcement {
+			if ($announcement->getScheduleTime()) {
+				$announcement->setNotTypes($notificationOptions);
+				$announcement->setScheduleTime($scheduledTime);
+				if (!$scheduledTime) {
+					$announcement->setTime($time);
+				}
+				$this->markEdited($announcement, $time);
+				$this->announcementMapper->update($announcement);
+
+				if (!$scheduledTime) {
+					$this->publishAnnouncement($announcement);
+				}
+				return $announcement;
 			}
+
 			$this->markEdited($announcement, $time);
 			$this->announcementMapper->update($announcement);
 
-			if (!$scheduledTime) {
-				$this->publishAnnouncement($announcement);
+			$previousGroups = $this->getGroups($announcement);
+			$this->groupMapper->deleteGroupsForAnnouncement($announcement);
+			$addedGroups = array_values(array_diff($this->addGroupLinks($announcement), $previousGroups));
+
+			if ($notify) {
+				// Replace the existing notifications instead of duplicating them
+				$this->removeNotifications($announcement->getId());
+				$this->queueNotifications($announcement);
+			} elseif ($addedGroups !== [] && !in_array('everyone', $previousGroups, true)) {
+				$this->queueNotifications($announcement, ['groups' => $addedGroups, 'excludeGroups' => $previousGroups]);
 			}
+
 			return $announcement;
-		}
-
-		$this->markEdited($announcement, $time);
-		$this->announcementMapper->update($announcement);
-
-		$previousGroups = $this->getGroups($announcement);
-		$this->groupMapper->deleteGroupsForAnnouncement($announcement);
-		$addedGroups = array_values(array_diff($this->addGroupLinks($announcement), $previousGroups));
-
-		if ($notify) {
-			// Replace the existing notifications instead of duplicating them
-			$this->removeNotifications($announcement->getId());
-			$this->queueNotifications($announcement);
-		} elseif ($addedGroups !== [] && !in_array('everyone', $previousGroups, true)) {
-			$this->queueNotifications($announcement, ['groups' => $addedGroups, 'excludeGroups' => $previousGroups]);
-		}
-
-		return $announcement;
+		}, $this->db);
 	}
 
 	/**
@@ -249,16 +259,26 @@ class Manager {
 	}
 
 	/**
+	 * Publish the announcement and remove its schedule time
+	 *
 	 * @return bool False when the announcement was not published, because none of its groups exists anymore
 	 */
 	public function publishAnnouncement(Announcement $announcement): bool {
-		if ($this->addGroupLinks($announcement) === []) {
-			return false;
-		}
-		$this->queueNotifications($announcement);
+		$published = $this->atomic(function () use ($announcement): bool {
+			if ($this->addGroupLinks($announcement) === []) {
+				return false;
+			}
+			if ($announcement->getScheduleTime()) {
+				$this->announcementMapper->resetScheduleTimeById($announcement->getId());
+			}
+			$this->queueNotifications($announcement);
+			return true;
+		}, $this->db);
 
-		$this->eventDispatcher->dispatchTyped(new AnnouncementPublished($announcement));
-		return true;
+		if ($published) {
+			$this->eventDispatcher->dispatchTyped(new AnnouncementPublished($announcement));
+		}
+		return $published;
 	}
 
 	/**
@@ -310,21 +330,27 @@ class Manager {
 		}
 	}
 
+	/**
+	 * @throws DoesNotExistException
+	 */
 	public function delete(int $id): void {
-		// Delete notifications
-		$notification = $this->notificationManager->createNotification();
-		$notification->setApp('announcementcenter')
-			->setObject('announcement', (string)$id);
-		$this->notificationManager->markProcessed($notification);
-		$this->unreadCache->clear();
-
-		// Delete comments
-		$this->commentsManager->deleteCommentsAtObject('announcement', (string)$id);
-		$this->reactionMapper->deleteForAnnouncement($id);
-
 		$announcement = $this->announcementMapper->getById($id);
-		$this->announcementMapper->delete($announcement);
-		$this->groupMapper->deleteGroupsForAnnouncement($announcement);
+
+		$this->atomic(function () use ($announcement, $id): void {
+			// Delete notifications
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp('announcementcenter')
+				->setObject('announcement', (string)$id);
+			$this->notificationManager->markProcessed($notification);
+
+			// Delete comments
+			$this->commentsManager->deleteCommentsAtObject('announcement', (string)$id);
+			$this->reactionMapper->deleteForAnnouncement($id);
+
+			$this->announcementMapper->delete($announcement);
+			$this->groupMapper->deleteGroupsForAnnouncement($announcement);
+		}, $this->db);
+		$this->unreadCache->clear();
 	}
 
 	/**

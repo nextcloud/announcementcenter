@@ -48,7 +48,6 @@ class AnnouncementSchedulerProcessor {
 					$this->logger->error('Not publishing scheduled announcement #' . $ann->getId() . ': none of its groups exists anymore');
 					continue;
 				}
-				$this->mapper->resetScheduleTimeById($ann->getId());
 				$this->logger->info('Posted scheduled announcement: "' . $ann->getSubject() . '"');
 				$this->eventDispatcher->dispatchTyped(Operation::AnnouncementPublished->event('Scheduled announcement %s was published for groups %s by %s', [
 					'announcementId' => $ann->getId(),

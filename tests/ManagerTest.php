@@ -47,6 +47,7 @@ class ManagerTest extends TestCase {
 	protected ICommentsManager&MockObject $commentsManager;
 	protected IComment&MockObject $comment;
 	protected IJobList&MockObject $jobList;
+	protected IDBConnection&MockObject $db;
 	protected IUserSession&MockObject $userSession;
 	protected NotificationType&MockObject $notificationType;
 	protected IEventDispatcher&MockObject $eventDispatcher;
@@ -79,6 +80,7 @@ class ManagerTest extends TestCase {
 		$this->unreadCache = $this->createMock(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($this->unreadCache);
+		$this->db = $this->createMock(IDBConnection::class);
 
 		$this->manager = new Manager(
 			$this->announcementMapper,
@@ -94,6 +96,7 @@ class ManagerTest extends TestCase {
 			$this->eventDispatcher,
 			$this->appConfig,
 			$cacheFactory,
+			$this->db,
 		);
 
 		$query = \OCP\Server::get(IDBConnection::class)->getQueryBuilder();
@@ -484,9 +487,69 @@ class ManagerTest extends TestCase {
 			->method('add');
 		$this->eventDispatcher->expects($published ? self::once() : self::never())
 			->method('dispatchTyped');
+		$this->announcementMapper->expects(self::never())
+			->method('resetScheduleTimeById');
 
 		self::assertSame($published, $this->manager->publishAnnouncement($announcement));
 		self::assertSame($expectedLinks, $links);
+	}
+
+	public function testPublishScheduledAnnouncementRemovesScheduleTime(): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setScheduleTime(1000);
+		$announcement->setGroupsEncode(['everyone']);
+		$this->announcementMapper->expects(self::once())
+			->method('resetScheduleTimeById')
+			->with(7);
+		$this->db->expects(self::once())
+			->method('commit');
+
+		self::assertTrue($this->manager->publishAnnouncement($announcement));
+	}
+
+	public function testPublishIsRolledBackOnFailure(): void {
+		$announcement = new Announcement();
+		$announcement->setId(7);
+		$announcement->setScheduleTime(1000);
+		$announcement->setGroupsEncode(['everyone']);
+		$this->announcementMapper->method('resetScheduleTimeById')
+			->willThrowException(new \RuntimeException('failed'));
+		$this->db->expects(self::once())
+			->method('rollBack');
+		$this->db->expects(self::never())
+			->method('commit');
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
+
+		$this->expectException(\RuntimeException::class);
+		$this->manager->publishAnnouncement($announcement);
+	}
+
+	public function testAnnounceIsRolledBackOnFailure(): void {
+		$this->groupMapper->method('insert')
+			->willThrowException(new \RuntimeException('failed'));
+		$this->db->expects(self::atLeastOnce())
+			->method('rollBack');
+		$this->db->expects(self::never())
+			->method('commit');
+
+		$this->expectException(\RuntimeException::class);
+		$this->manager->announce('subject', 'message', 'author', 1000, ['everyone'], false, 0);
+	}
+
+	public function testDeleteUnknownAnnouncementRemovesNothing(): void {
+		$this->announcementMapper->method('getById')
+			->willThrowException(new DoesNotExistException(''));
+		$this->notificationManager->expects(self::never())
+			->method('markProcessed');
+		$this->commentsManager->expects(self::never())
+			->method('deleteCommentsAtObject');
+		$this->reactionMapper->expects(self::never())
+			->method('deleteForAnnouncement');
+
+		$this->expectException(DoesNotExistException::class);
+		$this->manager->delete(23);
 	}
 
 	public static function dataAnnounceInvalidTimes(): array {
@@ -678,6 +741,8 @@ class ManagerTest extends TestCase {
 		$this->groupMapper->expects(self::once())
 			->method('deleteGroupsForAnnouncement')
 			->with($announcement);
+		$this->db->expects(self::once())
+			->method('commit');
 
 		$this->manager->delete(23);
 	}
