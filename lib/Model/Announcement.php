@@ -111,10 +111,6 @@ class Announcement extends Entity {
 		return trim(str_replace("\n", ' ', $this->getSubject()));
 	}
 
-	public function getParsedMessage(): string {
-		return str_replace(['<', '>', "\n"], ['&lt;', '&gt;', '<br />'], $this->getMessage());
-	}
-
 	/**
 	 * @param string $columnName the name of the column
 	 * @return string the property name

@@ -93,19 +93,13 @@ class Widget implements IAPIWidget, IButtonWidget, IIconWidget {
 			? $this->l10n->t('Deleted user')
 			: $this->userManager->getDisplayName($announcement->getUser()) ?? $announcement->getUser();
 
-		$result = [
+		return [
 			'id' => $announcement->getId(),
 			'author_id' => $announcement->getUser(),
 			'author' => $displayName,
 			'time' => $announcement->getTime(),
 			'subject' => $announcement->getParsedSubject(),
-			'message' => $announcement->getParsedMessage(),
-			'groups' => null,
-			'comments' => $announcement->getAllowComments() ? $this->manager->getNumberOfComments($announcement) : false,
-			'schedule_time' => $announcement->getScheduleTime(),
 		];
-
-		return $result;
 	}
 
 	#[\Override]

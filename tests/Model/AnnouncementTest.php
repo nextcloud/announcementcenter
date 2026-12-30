@@ -21,7 +21,6 @@ class AnnouncementTest extends TestCase {
 
 		self::assertSame('', $announcement->getMessage());
 		self::assertSame('', $announcement->getPlainMessage());
-		self::assertSame('', $announcement->getParsedMessage());
 	}
 
 	public function testDeletedAuthorReadFromOracle(): void {
