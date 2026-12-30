@@ -201,6 +201,21 @@ Feature: announcements
       | subject | notifications |
       | Hello   | true          |
 
+  Scenario: Notifications for added groups can be removed
+    Given user "admin" announces "Hello" with
+      | groups        | ["group1"] |
+      | notifications | true       |
+    And user "admin" removes notifications of announcement "Hello"
+    When user "admin" updates announcement "Hello" with
+      | groups | ["group1","group2"] |
+    Then user "admin" sees the following announcements
+      | subject | notifications |
+      | Hello   | true          |
+    When user "admin" removes notifications of announcement "Hello"
+    Then user "admin" sees the following announcements
+      | subject | notifications |
+      | Hello   | false         |
+
   Scenario: Only admins can remove notifications of existing announcements
     Given user "admin" announces "Hello" with
       | notifications | true |

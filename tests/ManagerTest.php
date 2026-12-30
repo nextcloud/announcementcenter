@@ -19,6 +19,7 @@ use OCA\AnnouncementCenter\Model\ReactionMapper;
 use OCA\AnnouncementCenter\NotificationQueueJob;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\IJobList;
 use OCP\Comments\IComment;
 use OCP\Comments\ICommentsManager;
@@ -906,25 +907,34 @@ class ManagerTest extends TestCase {
 		self::assertSame($groups, $this->manager->getGroups($announcement));
 	}
 
+	/**
+	 * @param list<array> $jobs The arguments of the queued notification jobs
+	 */
+	protected function queueJobs(array $jobs): void {
+		$this->jobList->method('getJobsIterator')
+			->with(NotificationQueueJob::class, null, 0)
+			->willReturn(array_map(function (array $arguments): IJob {
+				$job = $this->createMock(IJob::class);
+				$job->method('getArgument')
+					->willReturn($arguments);
+				return $job;
+			}, $jobs));
+	}
+
 	public static function dataHasNotifications(): array {
 		return [
-			[23, false, true, false, 0],
-			[42, true, true, true, 0],
-			[72, false, false, false, 0],
-			[128, false, false, false, 55],
+			'job' => [23, [['id' => 23, 'activities' => false, 'notifications' => true, 'emails' => false]], 0],
+			'job for added groups' => [42, [['id' => 42, 'activities' => true, 'notifications' => true, 'emails' => true, 'groups' => ['gid1'], 'excludeGroups' => ['gid2']]], 0],
+			'job without notifications' => [72, [['id' => 72, 'activities' => true, 'notifications' => false, 'emails' => true]], 0],
+			'job of another announcement' => [72, [['id' => 73, 'activities' => true, 'notifications' => true, 'emails' => true]], 0],
+			'notifications' => [128, [], 55],
 		];
 	}
 
 	#[DataProvider('dataHasNotifications')]
-	public function testHasNotifications(int $id, bool $hasActivityJob, bool $hasNotificationJob, bool $hasEmailJob, int $numNotifications): void {
-		$this->jobList
-			->method('has')
-			->willReturnMap([
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => true], $hasActivityJob && $hasNotificationJob && $hasEmailJob],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => true], !$hasActivityJob && $hasNotificationJob && $hasEmailJob],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => false], $hasActivityJob && $hasNotificationJob && !$hasEmailJob],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => false], !$hasActivityJob && $hasNotificationJob && !$hasEmailJob],
-			]);
+	public function testHasNotifications(int $id, array $jobs, int $numNotifications): void {
+		$this->queueJobs($jobs);
+		$hasNotificationJob = ($jobs[0]['id'] ?? null) === $id && $jobs[0]['notifications'];
 
 		if (!$hasNotificationJob) {
 			$notification = $this->createMock(INotification::class);
@@ -955,52 +965,32 @@ class ManagerTest extends TestCase {
 		$announcement = Announcement::fromParams([
 			'id' => $id,
 		]);
-		$this->manager->hasNotifications($announcement);
+		self::assertSame($hasNotificationJob || $numNotifications > 0, $this->manager->hasNotifications($announcement));
 	}
 
 	public static function dataRemoveNotifications(): array {
+		$other = ['id' => 99, 'activities' => true, 'notifications' => true, 'emails' => true];
 		return [
-			[23, false, false],
-			[42, true, true],
+			'only notifications' => [[['id' => 23, 'activities' => false, 'notifications' => true, 'emails' => false], $other], 0, []],
+			'job for added groups with emails' => [
+				[$other, ['id' => 23, 'activities' => false, 'notifications' => true, 'emails' => true, 'groups' => ['gid1'], 'excludeGroups' => ['gid2']]],
+				1,
+				[['id' => 23, 'activities' => false, 'notifications' => false, 'emails' => true, 'groups' => ['gid1'], 'excludeGroups' => ['gid2']]],
+			],
+			'no notifications' => [[['id' => 23, 'activities' => true, 'notifications' => false, 'emails' => true]], null, []],
 		];
 	}
 
 	#[DataProvider('dataRemoveNotifications')]
-	public function testRemoveNotifications(int $id, bool $hasActivity, bool $hasEmail): void {
-		$this->jobList
-			->method('has')
-			->willReturnMap([
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => false], !$hasActivity],
-				[NotificationQueueJob::class, ['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => true], $hasActivity],
-			]);
-
-		if ($hasActivity) {
-			$this->jobList->expects(self::once())
-				->method('remove')
-				->with(NotificationQueueJob::class, [
-					'id' => $id,
-					'activities' => $hasActivity,
-					'notifications' => true,
-					'emails' => $hasEmail,
-				]);
-			$this->jobList->expects(self::once())
-				->method('add')
-				->with(NotificationQueueJob::class, [
-					'id' => $id,
-					'activities' => $hasActivity,
-					'notifications' => false,
-					'emails' => $hasEmail,
-				]);
-		} else {
-			$this->jobList->expects(self::once())
-				->method('remove')
-				->with(NotificationQueueJob::class, [
-					'id' => $id,
-					'activities' => $hasActivity,
-					'notifications' => true,
-					'emails' => $hasEmail,
-				]);
-		}
+	public function testRemoveNotifications(array $jobs, ?int $removed, array $added): void {
+		$id = 23;
+		$this->queueJobs($jobs);
+		$this->jobList->expects($removed === null ? self::never() : self::once())
+			->method('remove')
+			->with(NotificationQueueJob::class, $jobs[$removed ?? 0]);
+		$this->jobList->expects(self::exactly(count($added)))
+			->method('add')
+			->with(NotificationQueueJob::class, $added[0] ?? null);
 
 		$notification = $this->createMock(INotification::class);
 		$notification->expects(self::once())

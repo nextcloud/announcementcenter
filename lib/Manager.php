@@ -614,22 +614,25 @@ class Manager {
 		return $key;
 	}
 
-	public function hasNotifications(Announcement $announcement): bool {
-		$jobMatrix = [
-			['id' => $announcement->getId(), 'activities' => true, 'notifications' => true, 'emails' => true],
-			['id' => $announcement->getId(), 'activities' => true, 'notifications' => true, 'emails' => false],
-			['id' => $announcement->getId(), 'activities' => false, 'notifications' => true, 'emails' => true],
-			['id' => $announcement->getId(), 'activities' => false, 'notifications' => true, 'emails' => false],
-		];
-
-		foreach ($jobMatrix as $jobArguments) {
-			if ($hasJob = $this->jobList->has(NotificationQueueJob::class, $jobArguments)) {
-				break;
+	/**
+	 * @return list<array> The arguments of the queued notification jobs of the announcement
+	 */
+	protected function getNotificationJobs(int $id): array {
+		$jobs = [];
+		foreach ($this->jobList->getJobsIterator(NotificationQueueJob::class, null, 0) as $job) {
+			$arguments = $job->getArgument();
+			if (($arguments['id'] ?? null) === $id) {
+				$jobs[] = $arguments;
 			}
 		}
+		return $jobs;
+	}
 
-		if ($hasJob) {
-			return true;
+	public function hasNotifications(Announcement $announcement): bool {
+		foreach ($this->getNotificationJobs($announcement->getId()) as $arguments) {
+			if (!empty($arguments['notifications'])) {
+				return true;
+			}
 		}
 
 		$notification = $this->notificationManager->createNotification();
@@ -639,25 +642,15 @@ class Manager {
 	}
 
 	public function removeNotifications(int $id): void {
-		$jobMatrix = [
-			['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => true],
-			['id' => $id, 'activities' => true, 'notifications' => true, 'emails' => false],
-			['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => true],
-		];
+		foreach ($this->getNotificationJobs($id) as $arguments) {
+			if (empty($arguments['notifications'])) {
+				continue;
+			}
 
-		$jobArguments = ['id' => $id, 'activities' => false, 'notifications' => true, 'emails' => false];
-		if ($this->jobList->has(NotificationQueueJob::class, $jobArguments)) {
-			// Delete the current background job as it was only for notifications
-			$this->jobList->remove(NotificationQueueJob::class, $jobArguments);
-		} else {
-			foreach ($jobMatrix as $jobArguments) {
-				if ($this->jobList->has(NotificationQueueJob::class, $jobArguments)) {
-					// Delete the current background job and add a new one without notifications
-					$this->jobList->remove(NotificationQueueJob::class, $jobArguments);
-					$jobArguments['notifications'] = false;
-					$this->jobList->add(NotificationQueueJob::class, $jobArguments);
-					break;
-				}
+			$this->jobList->remove(NotificationQueueJob::class, $arguments);
+			if (!empty($arguments['activities']) || !empty($arguments['emails'])) {
+				$arguments['notifications'] = false;
+				$this->jobList->add(NotificationQueueJob::class, $arguments);
 			}
 		}
 
