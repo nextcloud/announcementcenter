@@ -139,4 +139,11 @@ class PageControllerTest extends TestCase {
 		self::assertSame('user', $response->getRenderAs());
 		self::assertSame('main', $response->getTemplateName());
 	}
+
+	public function testIndexDoesNotMarkNotificationAsRead(): void {
+		$this->manager->expects(self::never())
+			->method('markNotificationRead');
+
+		$this->getController()->index(42);
+	}
 }

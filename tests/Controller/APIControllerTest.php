@@ -206,6 +206,17 @@ class APIControllerTest extends TestCase {
 		$this->assertOperation(Operation::AnnouncementNotificationsDeleted, $this->auditEvents[0]);
 	}
 
+	public function testMarkNotificationRead(): void {
+		$this->manager->expects(self::once())
+			->method('markNotificationRead')
+			->with(42);
+
+		$response = $this->getController()->markNotificationRead(42);
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertSame([], $this->auditEvents);
+	}
+
 	public function testRemoveNotificationsNoAdmin(): void {
 		$this->manager->expects(self::once())
 			->method('checkIsAdmin')

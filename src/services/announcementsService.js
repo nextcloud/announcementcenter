@@ -113,6 +113,16 @@ async function removeNotifications(id) {
 }
 
 /**
+ * Mark the notification of the current user for an announcement as read
+ *
+ * @param {number} id The announcement id
+ * @return {object} The axios response
+ */
+async function markNotificationRead(id) {
+	return axios.delete(generateOcsUrl('apps/announcementcenter/api/v1/announcements/{id}/notifications/self', { id }))
+}
+
+/**
  * Get the users that gave a reaction to an announcement
  *
  * @param {number} id The announcement id
@@ -155,6 +165,7 @@ export {
 	deleteReaction,
 	getAnnouncements,
 	getReactionUsers,
+	markNotificationRead,
 	postAnnouncement,
 	removeNotifications,
 	searchGroups,

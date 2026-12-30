@@ -303,6 +303,16 @@ class APIController extends OCSController {
 		return new DataResponse();
 	}
 
+	/**
+	 * Mark the notification of the current user for the announcement as read
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/announcements/{id}/notifications/self')]
+	public function markNotificationRead(int $id): DataResponse {
+		$this->manager->markNotificationRead($id);
+		return new DataResponse();
+	}
+
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/announcements/{id}/reactions')]
 	public function getReactionUsers(int $id, string $reaction): DataResponse {
