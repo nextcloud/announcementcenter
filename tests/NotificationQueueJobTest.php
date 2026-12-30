@@ -603,4 +603,23 @@ class NotificationQueueJobTest extends TestCase {
 			'emails' => true,
 		]]);
 	}
+
+	public function testFailedMailIsLoggedWithTheUserId(): void {
+		$this->emailValidator->method('isValid')
+			->willReturn(true);
+		$exception = new \RuntimeException('Could not deliver to u2@example.org');
+		$this->mailer->method('send')
+			->willThrowException($exception);
+		$this->logger->expects(self::once())
+			->method('error')
+			->with('Failed to send announcement mail to user u2', ['exception' => $exception]);
+		$this->groupManager->method('get')
+			->willReturn($this->getGroupMock([$this->getUserMock('u2', 'User Two')]));
+		$email = $this->createMock(IMessage::class);
+		$email->method('setTo')->willReturnSelf();
+
+		self::invokePrivate($this->getJob(), 'createPublicityGroups', ['author', $this->createMock(IEvent::class), $this->createMock(INotification::class), $email, ['gid1'], [
+			'emails' => true,
+		]]);
+	}
 }

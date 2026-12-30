@@ -83,7 +83,7 @@ class APIController extends OCSController {
 			);
 		}
 
-		$this->logger->info('Announcer ' . $userId . ' posted a new announcement: "' . $announcement->getSubject() . '"');
+		$this->logger->info('Announcer ' . $userId . ' posted announcement #' . $announcement->getId());
 		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementCreated->event('Announcement %s was created for groups %s', [
 			'announcementId' => $announcement->getId(),
 			'groups' => implode(', ', $groups),
@@ -128,7 +128,7 @@ class APIController extends OCSController {
 			);
 		}
 
-		$this->logger->info('Announcer ' . $this->userSession->getUser()?->getUID() . ' updated announcement: "' . $announcement->getSubject() . '"');
+		$this->logger->info('Announcer ' . $this->userSession->getUser()?->getUID() . ' updated announcement #' . $id);
 		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementUpdated->event('Announcement %s was updated for groups %s, changed: %s, users notified again: %s', [
 			'announcementId' => $id,
 			'groups' => implode(', ', $groups),
@@ -269,7 +269,7 @@ class APIController extends OCSController {
 			$user = $this->userSession->getUser();
 			$userId = $user instanceof IUser ? $user->getUID() : '';
 
-			$this->logger->info('Announcer ' . $userId . ' deleted announcement: "' . $announcement->getSubject() . '"');
+			$this->logger->info('Announcer ' . $userId . ' deleted announcement #' . $id);
 			$this->eventDispatcher->dispatchTyped(Operation::AnnouncementDeleted->event('Announcement %s was deleted', [
 				'announcementId' => $id,
 			]));

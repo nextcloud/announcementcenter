@@ -171,7 +171,7 @@ class Announce extends Command {
 			$output->writeln("Scheduled deletion for '" . date('D M j G:i:s T Y', $deleteTime) . "'");
 		}
 
-		$this->logger->info('Announcer ' . $user . ' posted a new announcement: "' . $result->getSubject() . '" over CLI');
+		$this->logger->info('Announcer ' . $user . ' posted announcement #' . $result->getId() . ' over CLI');
 		$this->eventDispatcher->dispatchTyped(Operation::AnnouncementCreated->event('Announcement %s was created for groups %s with author %s by %s', [
 			'announcementId' => $result->getId(),
 			'groups' => implode(', ', $groups),

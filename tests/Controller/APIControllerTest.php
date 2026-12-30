@@ -410,6 +410,9 @@ class APIControllerTest extends TestCase {
 		$this->manager->expects(self::once())
 			->method('announce')
 			->willReturn($announcement);
+		$this->logger->expects(self::once())
+			->method('info')
+			->with('Announcer author posted announcement #7');
 
 		$this->getController()->add('subject', 'message', ['gid1', 'gid2'], true, true, true, false);
 

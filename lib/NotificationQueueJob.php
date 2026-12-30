@@ -217,7 +217,7 @@ class NotificationQueueJob extends QueuedJob {
 				try {
 					$this->mailer->send($email);
 				} catch (\Exception $e) {
-					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					$this->logger->error('Failed to send announcement mail to user ' . $user->getUID(), ['exception' => $e]);
 				}
 			}
 		});
@@ -265,7 +265,7 @@ class NotificationQueueJob extends QueuedJob {
 						try {
 							$this->mailer->send($email);
 						} catch (\Exception $e) {
-							$this->logger->error($e->getMessage(), ['exception' => $e]);
+							$this->logger->error('Failed to send announcement mail to user ' . $uid, ['exception' => $e]);
 						}
 					}
 				}

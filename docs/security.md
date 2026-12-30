@@ -148,16 +148,16 @@ Audit entries contain the id of the announcement, its groups and the actor, but 
 
 | Level | Entry | Contains |
 | --- | --- | --- |
-| Info | Announcement posted, updated or deleted through the API | User id and subject |
-| Info | Announcement posted, deleted or notifications removed with `occ` | Author and subject, or the id |
-| Info | Scheduled announcement published or expired announcement deleted | Subject |
+| Info | Announcement posted, updated or deleted through the API | User id and id of the announcement |
+| Info | Announcement posted, deleted or notifications removed with `occ` | Author and id of the announcement |
+| Info | Scheduled announcement published or expired announcement deleted | Id of the announcement |
 | Info | Request denied | User id and what was tried |
 | Warning | Recipient without a valid email address | User id |
-| Error | Email could not be sent | Error message of the mailer |
+| Error | Email could not be sent | User id of the recipient and the exception of the mailer, which can contain the email address |
 | Error | Scheduled announcement could not be published or deleted | Id and exception |
 | Debug | Scheduler started and finished | – |
 
-The message of an announcement is never logged. The subject is logged at info level, which the default log level of the server does not write.
+The subject and the message of an announcement are never logged.
 
 ## Reporting security issues
 

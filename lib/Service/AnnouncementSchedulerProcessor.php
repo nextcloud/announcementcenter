@@ -48,7 +48,7 @@ class AnnouncementSchedulerProcessor {
 					$this->logger->error('Not publishing scheduled announcement #' . $ann->getId() . ': none of its groups exists anymore');
 					continue;
 				}
-				$this->logger->info('Posted scheduled announcement: "' . $ann->getSubject() . '"');
+				$this->logger->info('Posted scheduled announcement #' . $ann->getId());
 				$this->eventDispatcher->dispatchTyped(Operation::AnnouncementPublished->event('Scheduled announcement %s was published for groups %s by %s', [
 					'announcementId' => $ann->getId(),
 					'groups' => implode(', ', $this->manager->getGroups($ann)),
@@ -70,7 +70,7 @@ class AnnouncementSchedulerProcessor {
 			if ($ann->getDeleteTime() > $this->timeFactory->getTime()) {
 				break;
 			} //They are sorted and scheduled to be deleted in the future
-			$this->logger->info('Deleting expired announcement: "' . $ann->getSubject() . '"');
+			$this->logger->info('Deleting expired announcement #' . $ann->getId());
 			try {
 				$this->manager->delete($ann->getId());
 				$this->eventDispatcher->dispatchTyped(Operation::AnnouncementDeleted->event('Expired announcement %s was deleted by %s', [
