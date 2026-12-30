@@ -16,6 +16,12 @@
   "browserslist": [
     "extends @nextcloud/browserslist-config"
   ],
+  "overrides": {
+    "domutils": "^4.1.2",
+    "webdav": {
+      "minimatch": "^11.0.31"
+    }
+  },
   "dependencies": {
     "@nextcloud/auth": "^2.6.0",
     "@nextcloud/axios": "^2.6.0",
