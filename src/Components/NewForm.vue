@@ -21,7 +21,7 @@
 			:userData
 			:placeholder="t('announcementcenter', 'Write announcement text, Markdown can be used …')" />
 
-		<NcSelect
+		<NcSelectUsers
 			v-model="groups"
 			class="announcement__form__groups"
 			:class="{ 'announcement__form__groups--error': subject && groupRequired && !groups.length }"
@@ -111,6 +111,7 @@
 </template>
 
 <script>
+import { mdiAccountGroupOutline, mdiAccountMultipleOutline, mdiEarth } from '@mdi/js'
 import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -121,7 +122,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcRichContenteditable from '@nextcloud/vue/components/NcRichContenteditable'
-import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import IconAlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import IconClockEnd from 'vue-material-design-icons/ClockEnd.vue'
 import IconClockStart from 'vue-material-design-icons/ClockStart.vue'
@@ -147,7 +148,7 @@ export default {
 		NcActionSeparator,
 		NcButton,
 		NcRichContenteditable,
-		NcSelect,
+		NcSelectUsers,
 	},
 
 	props: {
@@ -202,7 +203,7 @@ export default {
 			groups: announcement
 				? (announcement.groups ?? [])
 						.filter(({ id }) => id !== 'everyone')
-						.map(({ id, name }) => ({ id, label: name }))
+						.map(({ id, name }) => this.toOption(id, name))
 				: this.getDefaultGroups(),
 
 			groupOptions: [],
@@ -252,7 +253,28 @@ export default {
 		 */
 		getDefaultGroups() {
 			const label = loadState('announcementcenter', 'teamName', '')
-			return label ? [{ id: 'team:' + loadState('announcementcenter', 'team', ''), label }] : []
+			return label ? [this.toOption('team:' + loadState('announcementcenter', 'team', ''), label)] : []
+		},
+
+		/**
+		 * Icon and type tell apart a group and a team with the same name
+		 *
+		 * @param {string} id Group id, prefixed with "team:" for teams
+		 * @param {string} displayName Name of the group or team
+		 */
+		toOption(id, displayName) {
+			const [iconSvg, subname] = id === 'everyone'
+				? [mdiEarth, '']
+				: id.startsWith('team:')
+					? [mdiAccountGroupOutline, t('announcementcenter', 'Team')]
+					: [mdiAccountMultipleOutline, t('announcementcenter', 'Group')]
+			return {
+				id,
+				displayName,
+				subname,
+				iconSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${iconSvg}" /></svg>`,
+				isNoUser: true,
+			}
 		},
 
 		resetForm() {
@@ -292,7 +314,9 @@ export default {
 
 		async searchGroups(search) {
 			if (this.managedTeams) {
-				this.groupOptions = this.managedTeams.filter(({ label }) => label.toLowerCase().includes(search.toLowerCase()))
+				this.groupOptions = this.managedTeams
+					.filter(({ label }) => label.toLowerCase().includes(search.toLowerCase()))
+					.map(({ id, label }) => this.toOption(id, label))
 				return
 			}
 			const [groups, teams] = await Promise.all([
@@ -301,9 +325,9 @@ export default {
 				this.teamsEnabled ? searchTeams(search).catch(() => null) : null,
 			])
 			this.groupOptions = [
-				...(this.everyoneSelectable ? [{ id: 'everyone', label: t('announcementcenter', 'Everyone') }] : []),
-				...groups.data.ocs.data,
-				...(teams?.data.ocs.data ?? []).map(({ id, label }) => ({ id: 'team:' + id, label })),
+				...(this.everyoneSelectable ? [this.toOption('everyone', t('announcementcenter', 'Everyone'))] : []),
+				...groups.data.ocs.data.map(({ id, label }) => this.toOption(id, label)),
+				...(teams?.data.ocs.data ?? []).map(({ id, label }) => this.toOption('team:' + id, label)),
 			]
 		},
 
