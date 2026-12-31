@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace OCA\AnnouncementCenter\Migration;
 
 use Closure;
-use OCA\AnnouncementCenter\Manager;
 use OCP\DB\ISchemaWrapper;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -28,11 +27,12 @@ class Version8000Date20261229000000 extends SimpleMigrationStep {
 		$schema = $schemaClosure();
 
 		$column = $schema->getTable('announcements')->getColumn('announcement_groups');
-		if ($column->getLength() >= Manager::MAX_GROUPS_LENGTH) {
+		// Keep in sync with Manager::MAX_GROUPS_LENGTH, the class might be loaded in an older version during the update
+		if ($column->getLength() >= 4000) {
 			return null;
 		}
 
-		$column->setLength(Manager::MAX_GROUPS_LENGTH);
+		$column->setLength(4000);
 		return $schema;
 	}
 }
