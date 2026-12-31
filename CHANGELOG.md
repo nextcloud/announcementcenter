@@ -5,6 +5,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## 8.0.1 – 2026-12-31
+### Fixed
+- Fix the update to 8.0.0 failing with an undefined constant
+  [#1294](https://github.com/nextcloud/announcementcenter/issues/1294)
+
 ## 8.0.0 – 2026-12-30
 ### Added
 - Show the number of unread announcements on the app icon in the navigation
