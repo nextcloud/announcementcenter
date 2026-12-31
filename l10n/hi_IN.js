@@ -5,7 +5,9 @@ OC.L10N.register(
     "Error" : "त्रुटि",
     "Visibility" : "दृश्यता",
     "Select groups" : "समूह चुनें",
+    "Cancel" : "रद्द करें",
     "Save" : "सहेजें",
-    "Allow comments" : "टिप्पणियों की अनुमति दें"
+    "Allow comments" : "टिप्पणियों की अनुमति दें",
+    "Permissions" : "अनुमतियाँ"
 },
 "nplurals=2; plural=(n != 1);");

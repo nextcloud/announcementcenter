@@ -1,14 +1,15 @@
 OC.L10N.register(
     "announcementcenter",
     {
+    "Deleted user" : "Избришан корисник",
     "The subject is too long or empty" : "Темата е премногу долга или ја нема",
     "Announcements" : "Објави",
     "Read more" : "Прочитај повеќе",
-    "Load more" : "Вчитај повеќе",
     "App settings" : "Параметри за алпикацијата",
     "Comments" : "Коментари",
     "Everyone" : "Сите",
     "Restricted" : "Ограничена",
+    "Load more" : "Вчитај повеќе",
     "Info" : "Инфо",
     "Success" : "Успешно",
     "Warning" : "Предупредување",

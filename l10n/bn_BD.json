@@ -1,0 +1,9 @@
+{ "translations": {
+    "Everyone" : "সকলে",
+    "Warning" : "সতর্কবাণী",
+    "Error" : "সমস্যা",
+    "Select groups" : "গ্রুপ নির্ধারণ",
+    "Cancel" : "Cancel",
+    "Save" : "Save"
+},"pluralForm" :"nplurals=2; plural=(n != 1);"
+}

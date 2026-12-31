@@ -8,7 +8,6 @@ OC.L10N.register(
     "Announcements" : "Lajmërime",
     "{user} announced “{announcement}”" : "{user} njoftoi “{announcement}”",
     "Announcement center" : "Qendra e njoftimeve",
-    "This app allows admins to post announcements." : "Ky grup lejon administratorët të postojnë njoftimet.",
     "Comments" : "Komentet",
     "_%n comment_::_%n comments_" : ["%n komente","%n komente "],
     "Everyone" : "Kushdo",

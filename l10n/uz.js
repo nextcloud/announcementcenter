@@ -1,6 +1,7 @@
 OC.L10N.register(
     "announcementcenter",
     {
+    "Deleted user" : "Deleted user",
     "Announcements" : "E'lonlar",
     "Read more" : "Ko'proq o'qish",
     "Comments" : "Izohlar",
