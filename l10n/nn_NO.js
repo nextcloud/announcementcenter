@@ -6,6 +6,8 @@ OC.L10N.register(
     "Everyone" : "Alle",
     "Warning" : "Åtvaring",
     "Error" : "Feil",
+    "Team" : "Team",
+    "Group" : "Gruppe",
     "Select groups" : "Vel grupper",
     "Cancel" : "Avbryt",
     "Save" : "Lagre",

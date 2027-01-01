@@ -6,6 +6,7 @@ OC.L10N.register(
     "Scheduled" : "Zakazano",
     "Warning" : "Upozorenje",
     "Error" : "Greška",
+    "Team" : "Tim",
     "Select groups" : "Izaberite grupe",
     "Cancel" : "Poništi",
     "Save" : "Sačuvaj",

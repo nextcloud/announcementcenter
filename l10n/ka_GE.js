@@ -18,6 +18,7 @@ OC.L10N.register(
     "Error" : "შეცდომა",
     "Select groups" : "ჯგუფების არჩევა",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "ეს ჯგუფები იხილავენ განცხადებებს. თუ ჯგუფი არაა არჩეული, ყველა მომხმარებელი იხილავს მათ.",
+    "Cancel" : "Cancel",
     "Save" : "Save",
     "Announce" : "განცხადება",
     "Create activities" : "აქტივობების შექმნა",
