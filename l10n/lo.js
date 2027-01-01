@@ -38,6 +38,8 @@ OC.L10N.register(
     "Success" : "ສຳເລັດ",
     "Warning" : "ຄຳເຕືອນ",
     "Error" : "ຂໍ້ຜິດພາດ",
+    "Team" : "ທີມ",
+    "Group" : "ກຸ່ມ",
     "An error occurred while posting the announcement" : "An error occurred while posting the announcement",
     "New announcement subject" : "New announcement subject",
     "Visibility" : "Visibility",

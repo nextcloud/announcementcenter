@@ -35,6 +35,8 @@ OC.L10N.register(
     "Info" : "Мэдээлэл",
     "Warning" : "Анхааруулга",
     "Error" : "Алдаа",
+    "Team" : "Баг",
+    "Group" : "Бүлэг",
     "An error occurred while posting the announcement" : "Зарлал нийтлэхэд алдаа гарлаа",
     "New announcement subject" : "Шинэ зарлалын гарчиг",
     "Visibility" : "Харагдац",

@@ -6,6 +6,7 @@ OC.L10N.register(
     "You posted an announcement" : "Изпратихте заявление",
     "{actor} posted an announcement" : "{actor} изпрати заявление",
     "The announcement does not exist anymore" : "Обявлението не съществува вече",
+    "Deleted user" : "Изтрит потребител",
     "An <strong>announcement</strong> is posted by an administrator" : "Администратор изпрати <strong>заявление</strong>",
     "The subject is too long or empty" : "Темата е твърде дълга или празна",
     "Announcements" : "Известия",

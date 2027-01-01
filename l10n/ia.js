@@ -13,6 +13,8 @@ OC.L10N.register(
     "Restricted" : "Restringite",
     "Warning" : "Aviso",
     "Error" : "Error",
+    "Team" : "Equipa",
+    "Group" : "Gruppo",
     "Select groups" : "Selige gruppos",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Iste gruppos potera vider le annuncio. Si nulle gruppo es seligite, tote usatores potera vider lo.",
     "Cancel" : "Cancella",

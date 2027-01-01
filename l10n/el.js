@@ -41,6 +41,8 @@ OC.L10N.register(
     "Success" : "Επιτυχία",
     "Warning" : "Προειδοποίηση",
     "Error" : "Σφάλμα",
+    "Team" : "Ομάδα εργασίας",
+    "Group" : "Ομάδα χρηστών",
     "An error occurred while posting the announcement" : "Παρουσιάστηκε σφάλμα κατά την ανάρτηση της ανακοίνωσης",
     "New announcement subject" : "Νέο θέμα ανακοίνωσης",
     "Visibility" : "Ορατότητα",

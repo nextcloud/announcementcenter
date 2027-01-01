@@ -5,6 +5,8 @@ OC.L10N.register(
     "Comments" : "Ulasan",
     "Warning" : "Amaran",
     "Error" : "Ralat",
+    "Team" : "Pasukan",
+    "Group" : "Kumpulan",
     "Visibility" : "Keterlihatan",
     "Select groups" : "Pilih kumpulan",
     "Cancel" : "Batal",

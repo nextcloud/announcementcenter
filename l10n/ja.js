@@ -39,6 +39,8 @@ OC.L10N.register(
     "Success" : "完了",
     "Warning" : "警告",
     "Error" : "エラー",
+    "Team" : "チーム",
+    "Group" : "グループ",
     "An error occurred while posting the announcement" : "お知らせを投稿中にエラーが発生しました",
     "New announcement subject" : "新しいお知らせの件名",
     "Write announcement text, Markdown can be used …" : "お知らせを書いてください。Markdownは使えます。",

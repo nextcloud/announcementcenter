@@ -9,6 +9,8 @@ OC.L10N.register(
     "Success" : "Erfollegräich",
     "Warning" : "Warnung",
     "Error" : "Feeler",
+    "Team" : "Team",
+    "Group" : "Grupp",
     "Select groups" : "Wiel Gruppen äus",
     "Cancel" : "Cancel",
     "Save" : "Save",

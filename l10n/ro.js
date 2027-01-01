@@ -42,6 +42,8 @@ OC.L10N.register(
     "Info" : "Informații",
     "Warning" : "Avertisment",
     "Error" : "Eroare",
+    "Team" : "Echipă",
+    "Group" : "Grup",
     "An error occurred while posting the announcement" : "A apărut o eroare la postarea anunțului",
     "New announcement subject" : "Subiectul anunțului nou",
     "Write announcement text, Markdown can be used …" : "Scrie textul anunțului; poți folosi Markdown …",

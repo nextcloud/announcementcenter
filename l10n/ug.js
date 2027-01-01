@@ -39,6 +39,8 @@ OC.L10N.register(
     "Success" : "مۇۋەپپەقىيەت",
     "Warning" : "ئاگاھلاندۇرۇش",
     "Error" : "خاتالىق",
+    "Team" : "ئەتىرەت",
+    "Group" : "گۇرۇپپا",
     "An error occurred while posting the announcement" : "ئېلاننى يوللاشتا خاتالىق كۆرۈلدى",
     "New announcement subject" : "يېڭى ئېلان تېمىسى",
     "Visibility" : "كۆرۈنۈشچانلىقى",

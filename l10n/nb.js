@@ -38,6 +38,8 @@ OC.L10N.register(
     "Success" : "Suksess",
     "Warning" : "Advarsel",
     "Error" : "Feil",
+    "Team" : "Lag",
+    "Group" : "Gruppe",
     "An error occurred while posting the announcement" : "En feil oppsto ved posting av kunngjøringen",
     "New announcement subject" : "Nytt kunngjøringsemne",
     "Visibility" : "Synlighet",

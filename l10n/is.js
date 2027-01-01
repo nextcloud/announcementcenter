@@ -23,6 +23,8 @@ OC.L10N.register(
     "Success" : "Tókst",
     "Warning" : "Aðvörun",
     "Error" : "Villa",
+    "Team" : "Teymi",
+    "Group" : "Hópur",
     "Visibility" : "Sýnileiki",
     "Select groups" : "Veldu hópa",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Þessir hópar munu geta tekið séð tilkynninguna. Ef enginn hópur er valinn, munu allir notendur sjá hana.",

@@ -14,6 +14,8 @@ OC.L10N.register(
     "Success" : "Успешно",
     "Warning" : "Предупредување",
     "Error" : "Грешка",
+    "Team" : "Тим",
+    "Group" : "Група",
     "Visibility" : "Видливост",
     "Select groups" : "Одбери групи",
     "Cancel" : "Откажи",

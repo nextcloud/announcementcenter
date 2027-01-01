@@ -39,6 +39,8 @@ OC.L10N.register(
     "Success" : "Siker",
     "Warning" : "Figyelmeztetés",
     "Error" : "Hiba",
+    "Team" : "Csapat",
+    "Group" : "Csoport",
     "An error occurred while posting the announcement" : "Hiba történt a bejelentés közzététele során",
     "New announcement subject" : "Új bejelentés tárgya",
     "Write announcement text, Markdown can be used …" : "Írja be a bejelentés szövegét, Markdownt is használhat…",

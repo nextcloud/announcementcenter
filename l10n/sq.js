@@ -16,6 +16,8 @@ OC.L10N.register(
     "Delete announcement" : "Fshij njoftimin",
     "Warning" : "Kujdes",
     "Error" : "Gabim",
+    "Team" : "Ekip",
+    "Group" : "Grup",
     "Select groups" : "Përzgjidhni grupe",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Këto grupe do të jenë në gjëndje të shohin njoftimin. Nëse asnjë grup nuk është përzgjedhur, të gjithë përdoruesit mund ta shohin atë.",
     "Cancel" : "Cancel",

@@ -16,6 +16,8 @@ OC.L10N.register(
     "Success" : "Yedda",
     "Warning" : "Alɣu",
     "Error" : "Tuccḍa",
+    "Team" : "Tarbaɛt",
+    "Group" : "Agraw",
     "Visibility" : "Tawalit",
     "Cancel" : "Semmet",
     "Save" : "Sekles",

@@ -20,6 +20,8 @@ OC.L10N.register(
     "Info" : "Informācija",
     "Warning" : "Brīdinājums",
     "Error" : "Kļūda",
+    "Team" : "Komanda",
+    "Group" : "Grupa",
     "Visibility" : "Redzamība",
     "Select groups" : "Atlasīt grupas",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Šīs grupas varēs redzēt paziņojumu. Ja netiks izvēlēta neviena grupa, visi lietotāji to varēs redzēt.",

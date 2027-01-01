@@ -10,6 +10,8 @@ OC.L10N.register(
     "Success" : "Success",
     "Warning" : "Ogohlantirish",
     "Error" : "Xatolik",
+    "Team" : "Jamoa",
+    "Group" : "Guruh",
     "Visibility" : "Ko'rinish",
     "Cancel" : "Bekor qilish",
     "Save" : "Saqlash",

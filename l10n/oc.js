@@ -28,6 +28,7 @@ OC.L10N.register(
     "Success" : "Succès",
     "Warning" : "Avertiment",
     "Error" : "Error",
+    "Group" : "Grop",
     "Visibility" : "Visibilitat",
     "Cancel" : "Cancel",
     "Save" : "Save",

@@ -40,6 +40,8 @@ OC.L10N.register(
     "Success" : "Correcto",
     "Warning" : "Advertencia",
     "Error" : "Erro",
+    "Team" : "Equipo",
+    "Group" : "Grupo",
     "An error occurred while posting the announcement" : "Produciuse un erro ao publicar o anuncio",
     "New announcement subject" : "Novo asunto do anuncio",
     "Visibility" : "Visibilidade",

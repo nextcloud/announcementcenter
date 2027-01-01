@@ -6,6 +6,7 @@ OC.L10N.register(
     "You posted an announcement" : "Espublicesti un anunciu",
     "{actor} posted an announcement" : "{actor} espublizó un anunciu",
     "The announcement does not exist anymore" : "L'anunciu xá nun esiste",
+    "Deleted user" : "Usuariu desaniciáu",
     "An <strong>announcement</strong> is posted by an administrator" : "L'alministración espublizó un <strong>anunciu</strong>",
     "The subject is too long or empty" : "L'asuntu ye mui llongu o ta baleru",
     "Announcements" : "Anuncios",

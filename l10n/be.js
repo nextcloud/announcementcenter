@@ -1,6 +1,7 @@
 OC.L10N.register(
     "announcementcenter",
     {
+    "Deleted user" : "Выдалены карыстальнік",
     "Announcements" : "Аб'явы",
     "Read more" : "Больш падрабязна",
     "App settings" : "Налады праграмы",

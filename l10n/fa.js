@@ -43,6 +43,8 @@ OC.L10N.register(
     "Success" : "موفقیت",
     "Warning" : "هشدار",
     "Error" : "خطا",
+    "Team" : "تیم",
+    "Group" : "گروه",
     "An error occurred while posting the announcement" : "هنگام انتشار اطلاعیه خطایی رخ داد",
     "New announcement subject" : "موضوع اطلاعیه جدید",
     "Write announcement text, Markdown can be used …" : "متن اطلاعیه را بنویسید، می‌توانید از Markdown استفاده کنید …",

@@ -20,6 +20,8 @@ OC.L10N.register(
     "Delete announcement" : "Forigi anoncon",
     "Warning" : "Averto",
     "Error" : "Eraro",
+    "Team" : "Teamo",
+    "Group" : "Grupo",
     "Select groups" : "Elekti grupojn",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Tiuj ĉi grupoj vidos la anoncon. Se neniu grupo estas elektita, ĉiuj uzantoj vidos ĝin.",
     "Cancel" : "Cancel",

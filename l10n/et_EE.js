@@ -44,6 +44,8 @@ OC.L10N.register(
     "Success" : "Valmis",
     "Warning" : "Hoiatus (warning)",
     "Error" : "Viga",
+    "Team" : "Tiim",
+    "Group" : "Grupp",
     "An error occurred while posting the announcement" : "Teadaande postitamisel tekkis viga",
     "New announcement subject" : "Uue teadaande pealkiri",
     "Write announcement text, Markdown can be used …" : "Koosta teadaanne, võid selle tekstis kasutada Markdown vormingut…",

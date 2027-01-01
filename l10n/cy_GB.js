@@ -5,6 +5,8 @@ OC.L10N.register(
     "Comments" : "Sylwadau",
     "Warning" : "Rhybudd",
     "Error" : "Gwall",
+    "Team" : "Tîm",
+    "Group" : "Grŵp",
     "Visibility" : "Gwelededd",
     "Select groups" : "Dewis grwpiau",
     "Cancel" : "Cancel",

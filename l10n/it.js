@@ -38,6 +38,8 @@ OC.L10N.register(
     "Success" : "Successo",
     "Warning" : "Attenzione",
     "Error" : "Errore",
+    "Team" : "Team",
+    "Group" : "Gruppo",
     "An error occurred while posting the announcement" : "Si è verificato un errore durante la pubblicazione dell'annuncio",
     "New announcement subject" : "Nuovo oggetto dell'annuncio",
     "Visibility" : "Visibilità",

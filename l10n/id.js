@@ -41,6 +41,8 @@ OC.L10N.register(
     "Success" : "Berhasil",
     "Warning" : "Peringatan",
     "Error" : "Kesalahan",
+    "Team" : "Tim",
+    "Group" : "Grup",
     "An error occurred while posting the announcement" : "Terjadi kesalahan saat memposting pengumuman",
     "New announcement subject" : "Subjek pengumuman baru",
     "Visibility" : "Visibilitas",

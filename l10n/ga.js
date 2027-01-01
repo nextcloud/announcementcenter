@@ -43,6 +43,8 @@ OC.L10N.register(
     "Success" : "Rath",
     "Warning" : "Rabhadh",
     "Error" : "Earráid",
+    "Team" : "Foireann",
+    "Group" : "Grúpa",
     "An error occurred while posting the announcement" : "Tharla earráid agus an fógra á phostáil",
     "New announcement subject" : "Ábhar fógartha nua",
     "Write announcement text, Markdown can be used …" : "Scríobh téacs fógra, is féidir Markdown a úsáid …",

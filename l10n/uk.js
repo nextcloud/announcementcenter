@@ -39,6 +39,8 @@ OC.L10N.register(
     "Success" : "Успіх",
     "Warning" : "Попередження",
     "Error" : "Помилка",
+    "Team" : "Команда",
+    "Group" : "Група",
     "An error occurred while posting the announcement" : "Помилка під час публікації оголошення",
     "New announcement subject" : "Нова тема оголошення",
     "Write announcement text, Markdown can be used …" : "Напишіть текст, дозволено текстову розмітку ...",

@@ -50,6 +50,8 @@ OC.L10N.register(
     "Success" : "Geslaagd",
     "Warning" : "Waarschuwing",
     "Error" : "Fout",
+    "Team" : "Team",
+    "Group" : "Groep",
     "An error occurred while saving the announcement" : "Er is een fout opgetreden bij het opslaan van de aankondiging",
     "An error occurred while posting the announcement" : "Er trad een fout op bij het plaatsen van de aankondiging",
     "New announcement subject" : "Onderwerp van nieuwe aankondiging",

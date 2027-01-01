@@ -14,6 +14,7 @@ OC.L10N.register(
     "Restricted" : "Restringido",
     "Edit announcement" : "Editar anuncio",
     "Delete announcement" : "Borrar anuncio",
+    "Team" : "Equipo",
     "Select groups" : "Seleccionar grupos",
     "These groups will be able to see the announcement. If no group is selected, all users can see it." : "Estos grupos podrán ver el anuncio. Si no se seleccióna un grupo, todos los usuarios podrán verlo.",
     "Cancel" : "Cancel",

@@ -34,6 +34,7 @@ OC.L10N.register(
     "Info" : "Info",
     "Warning" : "Warning",
     "Error" : "შეცდომა",
+    "Group" : "Group",
     "An error occurred while posting the announcement" : "An error occurred while posting the announcement",
     "New announcement subject" : "New announcement subject",
     "Visibility" : "Visibility",

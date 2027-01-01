@@ -44,6 +44,8 @@ OC.L10N.register(
     "Success" : "Başarılı",
     "Warning" : "Uyarı",
     "Error" : "Hata",
+    "Team" : "Takım",
+    "Group" : "Grup",
     "An error occurred while posting the announcement" : "Duyuru eklenirken bir sorun çıktı",
     "New announcement subject" : "Yeni duyuru konusu",
     "Write announcement text, Markdown can be used …" : "Duyuru içeriğini yazın. Markdown kullanılabilir…",

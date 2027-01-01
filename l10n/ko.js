@@ -35,6 +35,8 @@ OC.L10N.register(
     "Success" : "성공",
     "Warning" : "경고",
     "Error" : "오류",
+    "Team" : "팀",
+    "Group" : "그룹",
     "An error occurred while posting the announcement" : "공지를 포스팅하는 동안 오류가 발생했습니다.",
     "New announcement subject" : "새로운 공지 제목",
     "Visibility" : "표시 여부",

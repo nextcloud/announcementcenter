@@ -42,6 +42,8 @@
     "Success" : "Arrakasta",
     "Warning" : "Abisua",
     "Error" : "Errorea",
+    "Team" : "Lantaldea",
+    "Group" : "Taldea",
     "An error occurred while posting the announcement" : "Errore bat gertatu da iragarpena argitaratzean",
     "New announcement subject" : "Iragarpen gai berria",
     "Write announcement text, Markdown can be used …" : "Idatzi iragarpenaren testua, Markdown erabil daiteke …",

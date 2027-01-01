@@ -36,6 +36,8 @@ OC.L10N.register(
     "Success" : "Onnistui",
     "Warning" : "Varoitus",
     "Error" : "Virhe",
+    "Team" : "Tiimi",
+    "Group" : "Ryhmä",
     "An error occurred while posting the announcement" : "Tiedotetta lähettäessä tapahtui virhe",
     "New announcement subject" : "Uuden tiedotteen aihe",
     "Visibility" : "Näkyvyys",

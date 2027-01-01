@@ -34,6 +34,8 @@ OC.L10N.register(
     "Success" : "הצלחה",
     "Warning" : "אזהרה",
     "Error" : "שגיאה",
+    "Team" : "צוות",
+    "Group" : "קבוצה",
     "An error occurred while posting the announcement" : "אירעה שגיאה בפרסום ההכרזה",
     "New announcement subject" : "נושא הכרזה חדש",
     "Select groups" : "בחירת קבוצות",

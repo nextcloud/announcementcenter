@@ -42,6 +42,8 @@
     "Success" : "Succès",
     "Warning" : "Avertissement",
     "Error" : "Erreur",
+    "Team" : "Équipe",
+    "Group" : "Groupe",
     "An error occurred while posting the announcement" : "Une erreur est survenue lors du postage de l’annonce",
     "New announcement subject" : "Nouveau sujet d’annonce",
     "Write announcement text, Markdown can be used …" : "Saisissez le texte de l'annonce. Le format Markdown est pris en charge ...",

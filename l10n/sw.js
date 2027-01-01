@@ -39,6 +39,8 @@ OC.L10N.register(
     "Success" : "Mafanikio",
     "Warning" : "Onyo",
     "Error" : "Hitilafu",
+    "Team" : "Timu",
+    "Group" : "Kundi",
     "An error occurred while posting the announcement" : "Hitilafu ilitokea wakati wa kuchapisha tangazo",
     "New announcement subject" : "Mada mpya ya tangazo ",
     "Visibility" : "Mwonekano",

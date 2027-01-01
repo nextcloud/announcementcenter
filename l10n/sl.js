@@ -37,6 +37,8 @@ OC.L10N.register(
     "Success" : "Uspešno končano",
     "Warning" : "Opozorilo",
     "Error" : "Napaka",
+    "Team" : "Skupina",
+    "Group" : "Skupina",
     "An error occurred while posting the announcement" : "Prišlo je do napake med objavljanjem objave.",
     "New announcement subject" : "Zadeva nove objave",
     "Visibility" : "Vidnost",

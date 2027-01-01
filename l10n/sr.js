@@ -38,6 +38,8 @@ OC.L10N.register(
     "Success" : "Успешно",
     "Warning" : "Упозорење",
     "Error" : "Грешка",
+    "Team" : "Тим",
+    "Group" : "Група",
     "An error occurred while posting the announcement" : "Дошло је до грешке приликом постављања најаве",
     "New announcement subject" : "Тема нове најаве",
     "Visibility" : "Видљивост",

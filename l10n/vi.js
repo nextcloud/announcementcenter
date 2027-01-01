@@ -34,6 +34,8 @@ OC.L10N.register(
     "Success" : "Thành công",
     "Warning" : "Cảnh báo",
     "Error" : "Lỗi",
+    "Team" : "Đội",
+    "Group" : "Nhóm",
     "An error occurred while posting the announcement" : "Đã xảy ra lỗi khi đăng thông báo",
     "New announcement subject" : "Chủ đề thông báo mới",
     "Visibility" : "Hiển thị",

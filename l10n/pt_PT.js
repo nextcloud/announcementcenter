@@ -42,6 +42,8 @@ OC.L10N.register(
     "Info" : "Informação",
     "Warning" : "Aviso",
     "Error" : "Erro",
+    "Team" : "Equipa",
+    "Group" : "Grupo",
     "An error occurred while posting the announcement" : "Ocorreu um erro ao publicar o anúncio.",
     "New announcement subject" : "Assunto do novo anúncio",
     "Write announcement text, Markdown can be used …" : "Escrever o texto do anúncio, o Markdown pode ser utilizado …",

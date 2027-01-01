@@ -37,6 +37,8 @@ OC.L10N.register(
     "Success" : "成功",
     "Warning" : "警告",
     "Error" : "错误",
+    "Team" : "团队",
+    "Group" : "群组",
     "An error occurred while posting the announcement" : "发布公告时出错",
     "New announcement subject" : "新公告主题",
     "Visibility" : "可见性",

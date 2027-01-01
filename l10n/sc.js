@@ -33,6 +33,7 @@ OC.L10N.register(
     "Success" : "Sutzessu",
     "Warning" : "Avisu",
     "Error" : "Errore",
+    "Group" : "Grupu",
     "An error occurred while posting the announcement" : "B'at àpidu un'errore publichende sa comunicatzione",
     "New announcement subject" : "Ogetu nou de sa comunicatzione",
     "Select groups" : "Seletziona grupos",

@@ -42,6 +42,8 @@ OC.L10N.register(
     "Success" : "Pavyko",
     "Warning" : "Įspėjimas",
     "Error" : "Klaida",
+    "Team" : "Komanda",
+    "Group" : "Grupė",
     "An error occurred while posting the announcement" : "Paskelbiant skelbimą, įvyko klaida",
     "New announcement subject" : "Naujo skelbimo tema",
     "Write announcement text, Markdown can be used …" : "Rašykite skelbimo tekstą, gali būti naudojamas „Markdown“ …",

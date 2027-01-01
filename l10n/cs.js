@@ -44,6 +44,8 @@ OC.L10N.register(
     "Success" : "Úspěch",
     "Warning" : "Varování",
     "Error" : "Error",
+    "Team" : "Tým",
+    "Group" : "Skupina",
     "An error occurred while posting the announcement" : "Při zveřejňování oznámení došlo k chybě",
     "New announcement subject" : "Předmět nového oznámení",
     "Write announcement text, Markdown can be used …" : "Napište text oznámení, lze použít Markdown …",
