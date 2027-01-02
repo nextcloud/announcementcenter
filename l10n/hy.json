@@ -1,0 +1,9 @@
+{ "translations": {
+    "Comments" : "Կարծիքներ",
+    "Warning" : "Զգուշացում",
+    "Error" : "Սխալ",
+    "Group" : "Խումբ",
+    "Cancel" : "Cancel",
+    "Save" : "Save"
+},"pluralForm" :"nplurals=2; plural=(n != 1);"
+}
