@@ -44,6 +44,8 @@ OC.L10N.register(
     "Success" : "نجاح",
     "Warning" : "تحذير",
     "Error" : "خطأ",
+    "Team" : "فريق",
+    "Group" : "مجموعة",
     "An error occurred while posting the announcement" : "حدث خطأ أثناء نشر الإعلان",
     "New announcement subject" : "موضوع إعلان جديد",
     "Write announcement text, Markdown can be used …" : "اكتب نص الإعلان، يمكن استخدام Markdown …",

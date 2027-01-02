@@ -27,6 +27,8 @@ OC.L10N.register(
     "Info" : "Información",
     "Warning" : "Alvertencia",
     "Error" : "Error",
+    "Team" : "Equipu",
+    "Group" : "Grupu",
     "An error occurred while posting the announcement" : "Prodúxose un error mentanto s'espublizaba l'anunciu",
     "Visibility" : "Visibilidá",
     "Select groups" : "Seleicionar grupos",

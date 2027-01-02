@@ -14,6 +14,8 @@ OC.L10N.register(
     "Success" : "Поспех",
     "Warning" : "Папярэджанне",
     "Error" : "Памылка",
+    "Team" : "Каманда",
+    "Group" : "Група",
     "Visibility" : "Бачнасць",
     "Select groups" : "Выберыце групы",
     "Cancel" : "Cancel",
